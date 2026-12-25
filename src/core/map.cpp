@@ -30,6 +30,9 @@ namespace
                                                   { ".hxc", "Campaigns of The Price of Loyalty" },
                                                   { ".fh2m", "Maps for fheroes2" } } };
 
+    // In GROUND32.TIL. fheroes2 does not expect any other numbers.
+    constexpr uint16_t terrainImageCount = 432;
+
     // Returns formats.size() if it is not a map.
     size_t formatOf( const fs::path & path )
     {
@@ -260,6 +263,10 @@ namespace h2
         const std::vector<uint8_t> bytes = detail::readBytes( path );
         try {
             Map map = isFh2m( path ) ? detail::loadFh2m( bytes ) : detail::loadMp2( bytes, isExpansion( path ) );
+            if ( std::any_of( map.tiles->tiles.begin(), map.tiles->tiles.end(),
+                              []( const detail::MapTile & tile ) { return tile.terrainIndex >= terrainImageCount; } ) ) {
+                throw std::runtime_error( "damaged: unknown terrain" );
+            }
             map.id = idOf( path );
             if ( map.name.empty() ) {
                 map.name = path.stem().u8string();

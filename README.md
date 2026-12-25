@@ -34,6 +34,10 @@ The GUI is built if CMake finds Qt 6. Point it to your Qt folder once, it is rem
 cmake --preset windows -DCMAKE_PREFIX_PATH=C:/Qt/6.12.1/msvc2022_64
 ```
 
+**Qt Creator** works too. Open `CMakeLists.txt` and choose a kit for MSVC. If CMake reports that `vcpkg install` failed,
+your vcpkg may be older than the `builtin-baseline` in `vcpkg.json`: update it (`git pull`, or `scoop update vcpkg`), delete
+the build folder and configure again.
+
 **Linux and macOS**, with CMake 3.25+, Ninja, SDL2, SDL2_mixer and zlib from the package manager.
 On Ubuntu: `sudo apt install ninja-build libsdl2-dev libsdl2-mixer-dev zlib1g-dev qt6-base-dev`.
 
