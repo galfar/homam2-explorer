@@ -25,7 +25,7 @@ namespace h2
         bool mirrored = false;
 
         // Images drawn on top of the first one, one per animation step. Empty if this part does not move.
-        std::vector<int> animation;
+        std::vector<int> animation = {};
     };
 
     struct Picture

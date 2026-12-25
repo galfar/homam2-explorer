@@ -42,8 +42,9 @@ Milestone 5 loads all 149 maps of the GOG release and the 13 of fheroes2. Every 
 fheroes2's own map editor, in a temporary program that is not part of this repository: **all 162 pictures were identical
 to ours, pixel by pixel**. That comparison covered one animation step per map, a different one for most of them.
 
-**Not tested yet:** macOS builds. Milestones 4 and 5 were only tested on Windows.
-Linux was tested on Ubuntu 22.04 (GCC 11, SDL2 2.0.20, SDL2_mixer 2.0.4), including the game data check.
+**Not tested yet:** macOS builds, and Qt 6.12 on Linux.
+Linux was tested on Ubuntu 22.04 (GCC 11, Qt 6.2, SDL2 2.0.20, SDL2_mixer 2.0.4), including the game data checks. The exports
+of all 162 maps, pictures and JSON, have the same contents as on Windows.
 
 ## What fheroes2 gives us
 
