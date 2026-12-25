@@ -18,8 +18,8 @@ Every push is built for Windows and Linux (x64). Open the latest successful run 
 artifacts. This needs a GitHub account. Unpack it anywhere and start `h2explorer`.
 
 - **Windows**: everything needed is included.
-- **Linux**: made on Ubuntu 24.04, for that or anything newer. Qt and SDL come from the package manager:
-  `sudo apt install libqt6widgets6 libsdl2-2.0-0 libsdl2-mixer-2.0-0`
+- **Linux**: made on Ubuntu 22.04, for that or anything newer. Qt and SDL come from the package manager:
+  `sudo apt install libqt6widgets6 qt6-qpa-plugins libsdl2-2.0-0 libsdl2-mixer-2.0-0`
 
 ## Building
 

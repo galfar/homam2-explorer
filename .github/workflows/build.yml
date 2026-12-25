@@ -20,24 +20,31 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: Linux, os: ubuntu-24.04, package: homam2-explorer-linux-x64.zip }
+          # The programs run on the Ubuntu version they are built on and anything newer, so this uses an old one.
+          - { name: Linux, os: ubuntu-latest, container: "ubuntu:22.04", package: homam2-explorer-linux-x64.zip }
           - { name: Windows, os: windows-2025, package: homam2-explorer-windows-x64.zip }
           # Only built and tested, there is no package for it yet.
           - { name: macOS, os: macos-15 }
     runs-on: ${{ matrix.os }}
+    container: ${{ matrix.container }}
     defaults:
       run:
         shell: bash
     steps:
+      # The container has nearly nothing. Checking out needs Git, and the CMake of Ubuntu 22.04 is too old for the presets.
+      - name: Install dependencies (Linux)
+        if: runner.os == 'Linux'
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: |
+          apt-get update
+          apt-get install -y build-essential ca-certificates curl git ninja-build pkg-config python3-pip \
+            libsdl2-dev libsdl2-mixer-dev zlib1g-dev qt6-base-dev
+          pip3 install "cmake==3.31.*"
+
       - uses: actions/checkout@v7
         with:
           submodules: true
-
-      - name: Install dependencies (Linux)
-        if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y ninja-build libsdl2-dev libsdl2-mixer-dev zlib1g-dev qt6-base-dev
 
       - name: Install dependencies (macOS)
         if: runner.os == 'macOS'
