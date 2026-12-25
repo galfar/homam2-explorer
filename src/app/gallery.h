@@ -35,7 +35,7 @@ private:
     std::vector<GalleryItem> _items;
 };
 
-// A scrollable grid of thumbnails.
+// A scrollable grid of image cards. Ctrl + mouse wheel zooms.
 class Gallery : public QListView
 {
     Q_OBJECT
@@ -45,8 +45,24 @@ public:
 
     void setStore( ImageStore * store );
     void setItems( std::vector<GalleryItem> items );
-    void setThumbnailSize( int pixels );
+
+    // In percent. Scales the cards together with the images on them.
+    // Images that do not fit on a card are shrunk, so they appear smaller than the zoom says.
+    void setZoom( int percent );
+
+    int zoom() const
+    {
+        return _zoom;
+    }
+
+signals:
+    // The user asked for one step more (+1) or less (-1).
+    void zoomStepRequested( int step );
+
+protected:
+    void wheelEvent( QWheelEvent * event ) override;
 
 private:
     GalleryModel * _model;
+    int _zoom = 0;
 };

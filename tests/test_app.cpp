@@ -4,6 +4,7 @@
 #include <QDir>
 #include <QLineEdit>
 #include <QPixmap>
+#include <QSlider>
 #include <QTabWidget>
 #include <QTreeWidget>
 
@@ -63,12 +64,21 @@ int main( int argc, char ** argv )
         CHECK( phoenix->childCount() == 48 );
 
         // Thumbnails have a sensible size and do not overlap.
-        const auto * gallery = window.sprites()->findChild<Gallery *>();
+        auto * gallery = window.sprites()->findChild<Gallery *>();
         CHECK( gallery->model()->rowCount() == 48 );
         const QRect first = gallery->visualRect( gallery->model()->index( 0, 0 ) );
         const QRect second = gallery->visualRect( gallery->model()->index( 1, 0 ) );
         CHECK( first.width() >= 64 && first.height() >= 64 );
         CHECK( !first.intersects( second ) );
+
+        // Zooming scales the cards, and the slider keeps the gallery and the single image apart.
+        auto * slider = window.sprites()->findChild<QSlider *>( QString(), Qt::FindChildrenRecursively );
+        slider->setValue( slider->value() * 2 );
+        CHECK( gallery->zoom() == 200 );
+        CHECK( gallery->visualRect( gallery->model()->index( 0, 0 ) ).width() == 2 * first.width() );
+        capture( window, "file_zoomed" );
+        slider->setValue( slider->value() / 2 );
+        CHECK( gallery->zoom() == 100 );
 
         window.sprites()->tree()->setCurrentItem( phoenix->child( 1 ) );
         capture( window, "frame" );

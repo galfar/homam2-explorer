@@ -43,7 +43,8 @@ private:
     void showItem( QTreeWidgetItem * item );
     void openGalleryItem( int row );
     void applyFilter( const QString & text );
-    void sizeSliderMoved( int value );
+    void zoomSliderMoved( int value );
+    void updateZoomLabel();
     void showGallery( bool gallery );
     void exportFiles( const std::vector<QString> & files );
 
@@ -54,6 +55,6 @@ private:
     Gallery * _gallery;
     ImageView * _view;
     QLabel * _info;
-    QSlider * _size;
-    int _thumbnailSize = 128;
+    QSlider * _zoom;
+    QLabel * _zoomLabel;
 };

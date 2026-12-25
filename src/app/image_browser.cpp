@@ -33,6 +33,10 @@ namespace
         FrameItem
     };
 
+    // One step of the zoom slider, in percent. Single images only have whole multiples, to keep all pixels the same size.
+    constexpr int galleryZoomStep = 25;
+    constexpr int viewZoomStep = 100;
+
     constexpr int fileRole = Qt::UserRole;
     constexpr int frameRole = Qt::UserRole + 1;
 
@@ -63,7 +67,8 @@ ImageBrowser::ImageBrowser( QWidget * parent )
     , _gallery( new Gallery )
     , _view( new ImageView )
     , _info( new QLabel )
-    , _size( new QSlider( Qt::Horizontal ) )
+    , _zoom( new QSlider( Qt::Horizontal ) )
+    , _zoomLabel( new QLabel )
 {
     _filter->setPlaceholderText( tr( "Filter" ) );
     _filter->setClearButtonEnabled( true );
@@ -71,7 +76,11 @@ ImageBrowser::ImageBrowser( QWidget * parent )
     _stack->addWidget( _gallery );
     _stack->addWidget( _view );
     _info->setTextInteractionFlags( Qt::TextSelectableByMouse );
-    _size->setFixedWidth( 180 );
+    _zoom->setFixedWidth( 180 );
+    _zoom->setPageStep( 1 );
+    // Room for the longest text, so that the slider does not move while it is dragged.
+    _zoomLabel->setMinimumWidth( _zoomLabel->fontMetrics().horizontalAdvance( "1600%" ) );
+    _zoomLabel->setAlignment( Qt::AlignRight | Qt::AlignVCenter );
 
     auto * left = new QWidget;
     auto * leftLayout = new QVBoxLayout( left );
@@ -81,8 +90,9 @@ ImageBrowser::ImageBrowser( QWidget * parent )
 
     auto * bottom = new QHBoxLayout;
     bottom->addWidget( _info, 1 );
-    bottom->addWidget( new QLabel( tr( "Size" ) ) );
-    bottom->addWidget( _size );
+    bottom->addWidget( new QLabel( tr( "Zoom" ) ) );
+    bottom->addWidget( _zoom );
+    bottom->addWidget( _zoomLabel );
 
     auto * right = new QWidget;
     auto * rightLayout = new QVBoxLayout( right );
@@ -103,10 +113,11 @@ ImageBrowser::ImageBrowser( QWidget * parent )
     connect( _tree, &QTreeWidget::itemExpanded, this, &ImageBrowser::addFrames );
     connect( _filter, &QLineEdit::textChanged, this, &ImageBrowser::applyFilter );
     connect( _gallery, &Gallery::activated, this, [this]( const QModelIndex & index ) { openGalleryItem( index.row() ); } );
-    connect( _size, &QSlider::valueChanged, this, &ImageBrowser::sizeSliderMoved );
+    connect( _zoom, &QSlider::valueChanged, this, &ImageBrowser::zoomSliderMoved );
+    connect( _gallery, &Gallery::zoomStepRequested, this, [this]( const int step ) { _zoom->setValue( _zoom->value() + step ); } );
     connect( _view, &ImageView::zoomChanged, this, [this]( const int zoom ) {
         if ( _stack->currentWidget() == _view ) {
-            _size->setValue( zoom );
+            _zoom->setValue( zoom );
         }
     } );
 
@@ -262,22 +273,29 @@ void ImageBrowser::applyFilter( const QString & text )
 
 void ImageBrowser::showGallery( const bool gallery )
 {
-    // One slider sets the thumbnail size or the zoom, whichever applies.
-    const QSignalBlocker blocker( _size );
+    // The slider belongs to whichever of the two is visible, and each keeps its own zoom.
+    const QSignalBlocker blocker( _zoom );
     _stack->setCurrentWidget( gallery ? static_cast<QWidget *>( _gallery ) : _view );
-    _size->setRange( gallery ? 64 : 1, gallery ? 320 : 16 );
-    _size->setValue( gallery ? _thumbnailSize : _view->zoom() );
+    _zoom->setRange( gallery ? 2 : 1, 16 );
+    _zoom->setValue( gallery ? _gallery->zoom() / galleryZoomStep : _view->zoom() );
+    updateZoomLabel();
 }
 
-void ImageBrowser::sizeSliderMoved( const int value )
+void ImageBrowser::zoomSliderMoved( const int value )
 {
     if ( _stack->currentWidget() == _gallery ) {
-        _thumbnailSize = value;
-        _gallery->setThumbnailSize( value );
+        _gallery->setZoom( value * galleryZoomStep );
     }
     else {
         _view->setZoom( value );
     }
+    updateZoomLabel();
+}
+
+void ImageBrowser::updateZoomLabel()
+{
+    const int step = _stack->currentWidget() == _gallery ? galleryZoomStep : viewZoomStep;
+    _zoomLabel->setText( QString( "%1%" ).arg( _zoom->value() * step ) );
 }
 
 void ImageBrowser::exportSelection()

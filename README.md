@@ -46,7 +46,7 @@ ctest --preset unix
 Start `h2explorer` and choose the game folder, the one that contains `DATA`. It is remembered for the next start.
 
 Select a group or file in the tree to see everything inside it, and double-click a picture to open it.
-The slider changes the thumbnail size or the zoom, Ctrl + mouse wheel also zooms. Ctrl+E exports the selection.
+Zoom with the slider or Ctrl + mouse wheel. Ctrl+E exports the selection.
 
 ## Using h2x
 

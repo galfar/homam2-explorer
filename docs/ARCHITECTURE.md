@@ -102,7 +102,8 @@ Because `h2core` has a small plain-data API, that layer stays possible later.
 | wxWidgets, C++ | None | Works, but weaker model/view and graphics support |
 | Dear ImGui, C++ | None | Quick to start, less natural for a document-style application |
 
-Use Qt 6.12 LTS. It supports MSVC 2026 and 2022 on Windows. Widgets rather than QML, because the UI is trees,
+Use Qt 6.12 LTS. Qt 6.2 (Ubuntu 22.04) is supported as long as that costs nothing: if a useful feature needs a
+newer version, drop 6.2. It supports MSVC 2026 and 2022 on Windows. Widgets rather than QML, because the UI is trees,
 tables and lists.
 
 ## Structure
