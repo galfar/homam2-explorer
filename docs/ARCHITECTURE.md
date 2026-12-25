@@ -1,6 +1,6 @@
 # HoMaM2 Explorer: feasibility and architecture
 
-Status: all milestones are done. The findings below are from 2026-12-25 and refer to fheroes2 `master` at `89bd46b`.
+Status: all milestones up to 5 are done. The findings below are from 2026-12-25 and refer to fheroes2 `master` at `89bd46b`.
 The submodule is pinned to release 1.1.18.
 
 ## Verdict
@@ -263,8 +263,19 @@ Sounds are played with SDL, which is linked anyway, so Qt Multimedia is not need
 | 3 | Sound, music, video | All three play and export | S to M |
 | 4 | Spells, artifacts, map objects | Each has a tab, using the existing gallery | S |
 | 5 | Maps | FH2M rendered first, then MP2 and MX2 | L |
+| 6 | AppImage for Linux | One file with Qt and SDL included starts on Ubuntu 22.04 and newer, and CI builds it | S to M |
 
 Milestone 0 carries the remaining platform risk. Milestone 1 needs real game data and is already a useful tool.
+
+Notes on the AppImage:
+
+- It does not include glibc, so the system it is built on is the oldest one it runs on. Build it in an `ubuntu:22.04` container.
+- Qt is included, so it can be newer than the 6.2 of Ubuntu 22.04, if that Qt build itself runs with glibc 2.35.
+- `linuxdeploy` with its Qt plugin can collect the libraries. It needs a `.desktop` file and an icon, which do not exist yet.
+  The Wayland plugin of Qt has to be added explicitly.
+- The `files` folder must be next to the program, in `usr/bin`.
+- MIDI needs a sound font. Including a small one with a free license would make the original music play everywhere.
+- An AppImage starts one program. `h2x` stays in the ZIP file, or a start script chooses between the two.
 
 ## Risks
 
