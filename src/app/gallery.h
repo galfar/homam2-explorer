@@ -1,18 +1,17 @@
 #pragma once
 
+#include <functional>
 #include <vector>
 
 #include <QAbstractListModel>
+#include <QImage>
 #include <QListView>
 #include <QString>
-
-class ImageStore;
 
 struct GalleryItem
 {
     QString title;
-    QString file; // empty for a folder without images of its own
-    int frame = -1; // -1 for the most representative frame of the file
+    std::function<QImage()> load; // called whenever the item is painted, so it should remember what takes long
 };
 
 class GalleryModel : public QAbstractListModel
@@ -22,7 +21,6 @@ class GalleryModel : public QAbstractListModel
 public:
     using QAbstractListModel::QAbstractListModel;
 
-    void setStore( ImageStore * store );
     void setItems( std::vector<GalleryItem> items );
 
     int rowCount( const QModelIndex & parent = {} ) const override;
@@ -31,7 +29,6 @@ public:
     QVariant data( const QModelIndex & index, int role ) const override;
 
 private:
-    ImageStore * _store = nullptr;
     std::vector<GalleryItem> _items;
 };
 
@@ -43,7 +40,6 @@ class Gallery : public QListView
 public:
     explicit Gallery( QWidget * parent = nullptr );
 
-    void setStore( ImageStore * store );
     void setItems( std::vector<GalleryItem> items );
 
     // In percent. Scales the cards together with the images on them.

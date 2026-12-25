@@ -5,32 +5,18 @@
 
 #include <QFileDialog>
 #include <QFileInfo>
-#include <QHBoxLayout>
-#include <QLabel>
-#include <QLineEdit>
 #include <QMessageBox>
-#include <QSplitter>
-#include <QStackedWidget>
-#include <QTreeWidget>
-#include <QVBoxLayout>
 
 #include "export_dialog.h"
-#include "gallery.h"
 #include "h2export/image_export.h"
 #include "image_store.h"
 #include "image_view.h"
-#include "tree_filter.h"
-#include "zoom_slider.h"
 
 namespace
 {
-    // Item types. Data: file name, and for frames also the frame number.
-    enum ItemType
-    {
-        GroupItem = QTreeWidgetItem::UserType,
-        FileItem,
-        FrameItem
-    };
+    // Data: file name, and for frames also the frame number.
+    constexpr int FileItem = Browser::FirstOwnItem;
+    constexpr int FrameItem = FileItem + 1;
 
     constexpr int fileRole = Qt::UserRole;
     constexpr int frameRole = Qt::UserRole + 1;
@@ -42,7 +28,7 @@ namespace
 
     std::vector<QString> filesIn( const QTreeWidgetItem * item )
     {
-        if ( item->type() != GroupItem ) {
+        if ( item->type() != Browser::GroupItem ) {
             return { fileOf( item ) };
         }
         std::vector<QString> files;
@@ -55,66 +41,27 @@ namespace
 }
 
 ImageBrowser::ImageBrowser( QWidget * parent )
-    : Browser( parent )
-    , _filter( new QLineEdit )
-    , _tree( new QTreeWidget )
-    , _stack( new QStackedWidget )
-    , _gallery( new Gallery )
-    , _view( new ImageView )
-    , _info( new QLabel )
-    , _zoom( new ZoomSlider( _gallery, _view ) )
+    : ImageBrowser( new ImageView, parent )
+{}
+
+ImageBrowser::ImageBrowser( ImageView * view, QWidget * parent )
+    : Browser( view, view, 280, parent )
+    , _view( view )
 {
-    _filter->setPlaceholderText( tr( "Filter" ) );
-    _filter->setClearButtonEnabled( true );
-    _tree->setHeaderHidden( true );
-    _stack->addWidget( _gallery );
-    _stack->addWidget( _view );
-    _info->setTextInteractionFlags( Qt::TextSelectableByMouse );
-
-    auto * left = new QWidget;
-    auto * leftLayout = new QVBoxLayout( left );
-    leftLayout->setContentsMargins( 0, 0, 0, 0 );
-    leftLayout->addWidget( _filter );
-    leftLayout->addWidget( _tree );
-
-    auto * bottom = new QHBoxLayout;
-    bottom->addWidget( _info, 1 );
-    bottom->addWidget( _zoom );
-
-    auto * right = new QWidget;
-    auto * rightLayout = new QVBoxLayout( right );
-    rightLayout->setContentsMargins( 0, 0, 0, 0 );
-    rightLayout->addWidget( _stack, 1 );
-    rightLayout->addLayout( bottom );
-
-    auto * splitter = new QSplitter;
-    splitter->addWidget( left );
-    splitter->addWidget( right );
-    splitter->setStretchFactor( 1, 1 );
-    splitter->setSizes( { 280, 900 } );
-
-    auto * layout = new QVBoxLayout( this );
-    layout->addWidget( splitter );
-
-    connect( _tree, &QTreeWidget::currentItemChanged, this, [this]( QTreeWidgetItem * item ) { showItem( item ); } );
-    connect( _tree, &QTreeWidget::itemExpanded, this, &ImageBrowser::addFrames );
-    connect( _filter, &QLineEdit::textChanged, this, &ImageBrowser::applyFilter );
-    connect( _gallery, &Gallery::activated, this, [this]( const QModelIndex & index ) { openGalleryItem( index.row() ); } );
-
     _view->setZoom( 2 );
-    showGallery( true );
+    connect( tree(), &QTreeWidget::itemExpanded, this, &ImageBrowser::addFrames );
 }
 
 void ImageBrowser::setContents( ImageStore * store, const h2::ImageGroup & catalog )
 {
-    _tree->clear();
-    _filter->clear();
+    tree()->clear();
+    clearFilter();
+    clearGallery();
     _store = store;
-    _gallery->setStore( store );
     addGroup( nullptr, catalog );
-    if ( _tree->topLevelItemCount() > 0 ) {
-        _tree->topLevelItem( 0 )->setExpanded( true );
-        _tree->setCurrentItem( _tree->topLevelItem( 0 ) );
+    if ( tree()->topLevelItemCount() > 0 ) {
+        tree()->topLevelItem( 0 )->setExpanded( true );
+        tree()->setCurrentItem( tree()->topLevelItem( 0 ) );
     }
 }
 
@@ -122,7 +69,7 @@ void ImageBrowser::addGroup( QTreeWidgetItem * parent, const h2::ImageGroup & gr
 {
     // Like the constructors of QTreeWidgetItem, but at the top level if there is no parent.
     const auto add = [this, parent]( const QString & text, const int type ) {
-        return parent == nullptr ? new QTreeWidgetItem( _tree, { text }, type ) : new QTreeWidgetItem( parent, { text }, type );
+        return parent == nullptr ? new QTreeWidgetItem( tree(), { text }, type ) : new QTreeWidgetItem( parent, { text }, type );
     };
 
     for ( const h2::ImageGroup & child : group.groups ) {
@@ -156,8 +103,6 @@ void ImageBrowser::addFrames( QTreeWidgetItem * fileItem )
 void ImageBrowser::showItem( QTreeWidgetItem * item )
 {
     if ( item == nullptr || _store == nullptr ) {
-        _gallery->setItems( {} );
-        _info->clear();
         return;
     }
 
@@ -171,9 +116,8 @@ void ImageBrowser::showItem( QTreeWidgetItem * item )
         }
         const Frame & frame = ( *frames )[static_cast<size_t>( number )];
         _view->setImage( frame.image );
-        showGallery( false );
         const QString position = tr( "%1, frame %2 of %3" ).arg( file ).arg( number ).arg( frames->size() );
-        _info->setText( frame.image.isNull() ? tr( "%1, empty" ).arg( position )
+        showView( frame.image.isNull() ? tr( "%1, empty" ).arg( position )
                                              : tr( "%1, %2 × %3 pixels, offset %4, %5" )
                                                    .arg( position )
                                                    .arg( frame.image.width() )
@@ -184,65 +128,29 @@ void ImageBrowser::showItem( QTreeWidgetItem * item )
     }
 
     std::vector<GalleryItem> items;
+    QString info;
     if ( item->type() == FileItem ) {
         addFrames( item );
         for ( int i = 0; i < item->childCount(); ++i ) {
-            items.push_back( { QString::number( i ), file, i } );
+            items.push_back( { QString::number( i ), _store->imageLoader( file, i ) } );
         }
         const QString error = _store->error( file );
-        _info->setText( error.isEmpty() ? tr( "%1, frames: %2" ).arg( file ).arg( item->childCount() ) : error );
+        info = error.isEmpty() ? tr( "%1, frames: %2" ).arg( file ).arg( item->childCount() ) : error;
     }
     else {
-        for ( int i = 0; i < item->childCount(); ++i ) {
-            QTreeWidgetItem * child = item->child( i );
-            if ( child->isHidden() ) {
-                continue;
-            }
+        for ( const QTreeWidgetItem * child : visibleChildren( item ) ) {
             // A group is represented by its first file.
             const std::vector<QString> files = filesIn( child );
-            items.push_back( { child->text( 0 ), files.empty() ? QString{} : files.front(), -1 } );
+            items.push_back( { child->text( 0 ), _store->imageLoader( files.empty() ? QString{} : files.front() ) } );
         }
-        _info->setText( tr( "%1, files: %2" ).arg( item->text( 0 ) ).arg( filesIn( item ).size() ) );
+        info = tr( "%1, files: %2" ).arg( item->text( 0 ) ).arg( filesIn( item ).size() );
     }
-    _gallery->setItems( std::move( items ) );
-    showGallery( true );
-}
-
-void ImageBrowser::openGalleryItem( int row )
-{
-    QTreeWidgetItem * parent = _tree->currentItem();
-    if ( parent == nullptr ) {
-        return;
-    }
-    // Rows match the children that the filter has not hidden.
-    for ( int i = 0; i < parent->childCount(); ++i ) {
-        QTreeWidgetItem * child = parent->child( i );
-        if ( !child->isHidden() && row-- == 0 ) {
-            _tree->setCurrentItem( child );
-            return;
-        }
-    }
-}
-
-void ImageBrowser::applyFilter( const QString & text )
-{
-    filterTree( _tree, text, GroupItem );
-
-    // The gallery shows the same items as the tree.
-    if ( QTreeWidgetItem * current = _tree->currentItem(); current != nullptr && current->type() == GroupItem ) {
-        showItem( current );
-    }
-}
-
-void ImageBrowser::showGallery( const bool gallery )
-{
-    _stack->setCurrentWidget( gallery ? static_cast<QWidget *>( _gallery ) : _view );
-    _zoom->control( gallery );
+    showGallery( std::move( items ), info );
 }
 
 void ImageBrowser::exportSelection()
 {
-    const QTreeWidgetItem * item = _tree->currentItem();
+    const QTreeWidgetItem * item = tree()->currentItem();
     if ( item == nullptr || _store == nullptr ) {
         return;
     }

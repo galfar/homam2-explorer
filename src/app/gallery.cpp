@@ -6,8 +6,6 @@
 #include <QStyledItemDelegate>
 #include <QWheelEvent>
 
-#include "image_store.h"
-
 namespace
 {
     constexpr int margin = 6;
@@ -63,14 +61,6 @@ namespace
     };
 }
 
-void GalleryModel::setStore( ImageStore * store )
-{
-    beginResetModel();
-    _store = store;
-    _items.clear();
-    endResetModel();
-}
-
 void GalleryModel::setItems( std::vector<GalleryItem> items )
 {
     beginResetModel();
@@ -93,12 +83,8 @@ QVariant GalleryModel::data( const QModelIndex & index, const int role ) const
     if ( role == Qt::DisplayRole || role == Qt::ToolTipRole ) {
         return item.title;
     }
-    if ( role == Qt::DecorationRole && _store != nullptr && !item.file.isEmpty() ) {
-        const auto frames = _store->load( item.file );
-        const int frame = item.frame < 0 ? representativeFrame( *frames ) : item.frame;
-        if ( frame >= 0 && frame < static_cast<int>( frames->size() ) ) {
-            return ( *frames )[static_cast<size_t>( frame )].image;
-        }
+    if ( role == Qt::DecorationRole ) {
+        return item.load();
     }
     return {};
 }
@@ -115,11 +101,6 @@ Gallery::Gallery( QWidget * parent )
     setUniformItemSizes( true );
     setVerticalScrollMode( QAbstractItemView::ScrollPerPixel );
     setZoom( 100 );
-}
-
-void Gallery::setStore( ImageStore * store )
-{
-    _model->setStore( store );
 }
 
 void Gallery::setItems( std::vector<GalleryItem> items )

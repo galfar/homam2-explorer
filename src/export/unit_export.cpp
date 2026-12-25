@@ -3,13 +3,12 @@
 #include <algorithm>
 #include <array>
 #include <cstdint>
-#include <fstream>
-#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
 
+#include "file_io.h"
 #include "h2export/image_export.h"
 #include "json_writer.h"
 
@@ -24,16 +23,6 @@ namespace
         int width = 0;
         int height = 0;
     };
-
-    void writeFile( const fs::path & path, const void * data, const size_t size )
-    {
-        std::ofstream file( path, std::ios::binary );
-        file.write( static_cast<const char *>( data ), static_cast<std::streamsize>( size ) );
-        file.close();
-        if ( !file ) {
-            throw std::runtime_error( path.string() + ": cannot write the file" );
-        }
-    }
 
     // Puts the images next to each other in rows, in their original order. Returns the sheet and where each image is on it.
     std::pair<h2::RgbaImage, std::vector<Rect>> makeSheet( const std::vector<h2::Image> & images, const h2::Palette & palette )
@@ -108,7 +97,7 @@ namespace h2
         wav.insert( wav.end(), sound.samples.begin(), sound.samples.end() );
         wav.insert( wav.end(), padding, 0x80 );
 
-        writeFile( path, wav.data(), wav.size() );
+        detail::writeFile( path, wav.data(), wav.size() );
     }
 
     fs::path exportUnit( const GameData & data, const Palette & palette, const Unit & unit, const Variant variant, const fs::path & dir )
@@ -213,7 +202,7 @@ namespace h2
         const fs::path target = dir / ( isOriginal ? unit.id : unit.id + "-fheroes2" );
         fs::create_directories( target );
         writePng( target / ( unit.id + ".png" ), sheet );
-        writeFile( target / ( unit.id + ".json" ), json.text().data(), json.text().size() );
+        detail::writeFile( target / ( unit.id + ".json" ), json.text().data(), json.text().size() );
         for ( const auto & [name, sound] : sounds ) {
             writeWav( target / name, sound );
         }

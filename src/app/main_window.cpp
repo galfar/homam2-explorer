@@ -1,6 +1,8 @@
 #include "main_window.h"
 
 #include <exception>
+#include <utility>
+#include <vector>
 
 #include <QDir>
 #include <QFileDialog>
@@ -13,6 +15,8 @@
 #include <QTabWidget>
 #include <QVBoxLayout>
 
+#include "asset_browser.h"
+#include "h2core/asset.h"
 #include "h2core/catalog.h"
 #include "image_browser.h"
 #include "image_store.h"
@@ -23,6 +27,9 @@ MainWindow::MainWindow( QWidget * parent )
     , _pages( new QStackedWidget )
     , _tabs( new QTabWidget )
     , _units( new UnitBrowser )
+    , _spells( new AssetBrowser )
+    , _artifacts( new AssetBrowser )
+    , _mapObjects( new AssetBrowser )
     , _sprites( new ImageBrowser )
     , _tiles( new ImageBrowser )
 {
@@ -38,6 +45,9 @@ MainWindow::MainWindow( QWidget * parent )
     startLayout->addStretch();
 
     _tabs->addTab( _units, tr( "Units" ) );
+    _tabs->addTab( _spells, tr( "Spells" ) );
+    _tabs->addTab( _artifacts, tr( "Artifacts" ) );
+    _tabs->addTab( _mapObjects, tr( "Map objects" ) );
     _tabs->addTab( _sprites, tr( "Sprites" ) );
     _tabs->addTab( _tiles, tr( "Tiles" ) );
     _pages->addWidget( start );
@@ -62,11 +72,17 @@ bool MainWindow::openGameFolder( const QString & dir )
 {
     try {
         auto store = std::make_unique<ImageStore>( dir );
+        std::vector<h2::AssetGroup> spells = h2::spellCatalog( store->data() );
+        std::vector<h2::AssetGroup> artifacts = h2::artifactCatalog( store->data() );
+        std::vector<h2::AssetGroup> mapObjects = h2::mapObjectCatalog( store->data() );
         const h2::ImageGroup sprites = h2::spriteCatalog( store->data() );
         const h2::ImageGroup tiles = h2::tileCatalog( store->data() );
 
         // The old store has to stay alive until no browser uses it.
         _units->setStore( store.get() );
+        _spells->setContents( store.get(), std::move( spells ) );
+        _artifacts->setContents( store.get(), std::move( artifacts ) );
+        _mapObjects->setContents( store.get(), std::move( mapObjects ) );
         _sprites->setContents( store.get(), sprites );
         _tiles->setContents( store.get(), tiles );
         _store = std::move( store );

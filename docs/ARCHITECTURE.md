@@ -1,6 +1,6 @@
 # HoMaM2 Explorer: feasibility and architecture
 
-Status: milestone 0 is done except for a macOS build, milestones 1 and 2 are done. The findings below are from 2026-12-25 and refer to fheroes2 `master` at `89bd46b`.
+Status: milestone 0 is done except for a macOS build, milestones 1, 2 and 4 are done. The findings below are from 2026-12-25 and refer to fheroes2 `master` at `89bd46b`.
 The submodule is pinned to release 1.1.18.
 
 ## Verdict
@@ -35,6 +35,8 @@ Milestone 1 added a check that all 986 image files (15,654 images) of the GOG re
 
 Milestone 2 added a check that every frame used by the animations exists, for all units and both variants. fheroes2
 corrects the sprites of six units: Swordsman, Master Swordsman, Champion, Phoenix, Iron Golem and Steel Golem.
+
+Milestone 4 added a check that all 65 spells, 99 artifacts and 1,310 map objects have complete pictures at every animation step.
 
 **Not tested yet:** `.mp2` maps, macOS builds.
 Linux was tested on Ubuntu 22.04 (GCC 11, SDL2 2.0.20, SDL2_mixer 2.0.4), including the game data check.
@@ -161,30 +163,21 @@ with shadows approximated as semi-transparent black. The opacity is measured fro
 
 ### Asset model
 
-Each tab is a `Browser`, which is all the main window knows about it. The Sprites and Tiles tabs share one widget
-(`ImageBrowser`) and differ only in their catalog. The game has no grouping of its own, so `h2core/catalog.h` derives one
-from file names. The Units tab (`UnitBrowser`) has a viewer of its own. The gallery, zoom slider, tree filter and export
-dialog are shared.
+Each tab is a `Browser`: a filterable tree next to either a gallery or a view of the selected item. Subclasses
+fill the tree and provide the view.
 
-If the tabs of milestone 4 turn out to repeat the same tree and gallery code, a common provider could look like this:
+| Tabs | Class | Contents |
+|---|---|---|
+| Units | `UnitBrowser` | `h2::units()`, with a viewer for animations, stats and sounds |
+| Spells, Artifacts, Map objects | `AssetBrowser` | An `h2::Asset` catalog |
+| Sprites, Tiles | `ImageBrowser` | Files of the archives. The game has no grouping of its own, so `h2core/catalog.h` derives one from file names |
 
-```cpp
-struct AssetNode { AssetId id; std::string title; std::vector<AssetNode> children; };
+An `h2::Asset` has an ID, a name, a description, a list of named properties, and pictures. The GUI, the JSON export and
+`h2x` work with these lists and do not know what a spell or an artifact is.
 
-class AssetProvider {
-public:
-    virtual ~AssetProvider() = default;
-    virtual std::string title() const = 0;                       // "Units"
-    virtual AssetNode tree() const = 0;                          // Sorceress > Phoenix
-    virtual Thumbnail thumbnail( const AssetId & id ) = 0;       // one gallery cell
-    virtual AssetData load( const AssetId & id ) = 0;            // variant: Unit, SpriteSet, Sound, Map, ...
-    virtual std::vector<ExportFormat> formats( const AssetId & id ) const = 0;
-};
-```
-
-In the GUI, a leaf opens the viewer for its data type. A non-leaf node opens one shared gallery: a virtualised
-`QListView` over its direct children, with thumbnails loaded on demand. Types without a useful picture, such as
-sounds, use a table instead.
+A picture is a list of *parts*: an image of an ICN file and where it goes. Most map objects consist of several, one for each
+tile. `h2::compose` draws them for a given animation step. Map objects use the sprites as in fheroes2, because its object
+tables refer to images that it adds to the original files. Spells and artifacts show the original icons.
 
 ### Unit export
 

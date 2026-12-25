@@ -20,6 +20,7 @@ ImageStore::ImageStore( const QString & gameDir )
     : _data( QFileInfo( gameDir ).filesystemFilePath() )
     , _palette( _data.palette() )
     , _cache( cacheSizeKiB )
+    , _sprites( _data )
 {}
 
 Frames ImageStore::convert( const std::vector<h2::Image> & images ) const
@@ -67,6 +68,36 @@ std::shared_ptr<const Frames> ImageStore::load( const QString & file )
 QString ImageStore::error( const QString & file )
 {
     return entry( file ).error;
+}
+
+std::function<QImage()> ImageStore::imageLoader( const QString & file, const int frame )
+{
+    return [this, file, frame]() {
+        const auto frames = load( file );
+        const int number = frame < 0 ? representativeFrame( *frames ) : frame;
+        return number >= 0 && number < static_cast<int>( frames->size() ) ? ( *frames )[static_cast<size_t>( number )].image : QImage{};
+    };
+}
+
+QImage ImageStore::draw( const h2::Picture & picture, const int step )
+{
+    return toQImage( h2::toRgba( h2::compose( picture, _sprites, step ), _palette ) );
+}
+
+std::function<QImage()> ImageStore::imageLoader( const h2::Picture & picture )
+{
+    return [this, picture, isDrawn = false, image = QImage{}]() mutable {
+        if ( !isDrawn ) {
+            isDrawn = true;
+            try {
+                image = draw( picture );
+            }
+            catch ( const std::exception & ) {
+                // The reason is shown when the item is opened.
+            }
+        }
+        return image;
+    };
 }
 
 int representativeFrame( const Frames & frames )

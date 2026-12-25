@@ -10,7 +10,7 @@
 #include <QFile>
 #include <QFileDialog>
 #include <QFileInfo>
-#include <QGraphicsItem>
+#include <QGraphicsPixmapItem>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -23,6 +23,7 @@
 #include <QTimer>
 #include <QTreeWidget>
 
+#include "asset_browser.h"
 #include "check.h"
 #include "gallery.h"
 #include "image_browser.h"
@@ -116,6 +117,54 @@ namespace
             std::cerr << error.what() << '\n';
             ++failures;
         }
+    }
+
+    void testAssets( MainWindow & window )
+    {
+        auto * tabs = window.findChild<QTabWidget *>();
+        QTemporaryDir dir( "test_app_export_XXXXXX" );
+        const QString path = QFileInfo( dir.path() ).absoluteFilePath();
+
+        tabs->setCurrentWidget( window.spells() );
+        select( window, window.spells(), "Level 3", "spells" );
+        CHECK( window.spells()->findChild<Gallery *>()->model()->rowCount() == 16 );
+        select( window, window.spells(), "Chain Lightning", "spell" );
+        exportTo( window.spells(), path );
+        CHECK( QFile::exists( path + "/chain-lightning/chain-lightning-icon.png" ) );
+        QFile json( path + "/chain-lightning/chain-lightning.json" );
+        CHECK( json.open( QIODevice::ReadOnly ) );
+        const QJsonObject spell = QJsonDocument::fromJson( json.readAll() ).object();
+        CHECK( spell["name"].toString() == "Chain Lightning" );
+        CHECK( spell["properties"].toObject()["spellPoints"].toInt() == 15 );
+        CHECK( spell["pictures"].toArray()[0].toObject()["files"].toArray()[0].toString() == "chain-lightning-icon.png" );
+
+        tabs->setCurrentWidget( window.artifacts() );
+        select( window, window.artifacts(), "Ultimate", "artifacts" );
+        select( window, window.artifacts(), "Golden Bow", "artifact" );
+        auto * pictures = window.artifacts()->findChild<QComboBox *>();
+        CHECK( pictures->count() == 3 );
+        pictures->setCurrentIndex( 2 );
+        capture( window, "artifact_on_map" );
+
+        tabs->setCurrentWidget( window.mapObjects() );
+        for ( const char * group : { "Dwellings", "Mines", "Other places", "Towns", "Heroes", "Monsters", "Boats", "Mountains", "Trees", "Water objects", "Other landscape", "Roads" } ) {
+            select( window, window.mapObjects(), group, QString( "objects_" ) + QString( group ).toLower().replace( ' ', '_' ) );
+        }
+
+        // Moving pictures move by themselves.
+        select( window, window.mapObjects(), "Windmill 1", "object_windmill" );
+        const auto * pixmap = qgraphicsitem_cast<QGraphicsPixmapItem *>( window.mapObjects()->findChild<ImageView *>()->items().front() );
+        const QImage first = pixmap->pixmap().toImage();
+        QElapsedTimer time;
+        time.start();
+        while ( pixmap->pixmap().toImage() == first && time.elapsed() < 3000 ) {
+            QApplication::processEvents( QEventLoop::WaitForMoreEvents, 50 );
+        }
+        CHECK( pixmap->pixmap().toImage() != first );
+
+        select( window, window.mapObjects(), "Water objects", "objects_exported" );
+        exportTo( window.mapObjects(), path );
+        CHECK( QDir( path ).entryList( QDir::Dirs | QDir::NoDotAndDotDot ).size() == 1 + 13 );
     }
 
     void testUnits( MainWindow & window )
@@ -218,6 +267,7 @@ int main( int argc, char ** argv )
 
     CHECK( window.openGameFolder( dir ) );
     testUnits( window );
+    testAssets( window );
     window.findChild<QTabWidget *>()->setCurrentWidget( window.sprites() );
     select( window, window.sprites(), "Units", "group" );
     select( window, window.sprites(), "Sorceress", "race" );

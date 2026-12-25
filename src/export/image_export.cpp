@@ -1,14 +1,13 @@
 #include "h2export/image_export.h"
 
-#include <algorithm>
 #include <cstdint>
-#include <cstring>
-#include <fstream>
 #include <stdexcept>
 #include <string_view>
 #include <vector>
 
 #include <zlib.h>
+
+#include "file_io.h"
 
 namespace
 {
@@ -64,12 +63,7 @@ namespace h2
         appendChunk( png, "IDAT", compressed );
         appendChunk( png, "IEND", {} );
 
-        std::ofstream file( path, std::ios::binary );
-        file.write( reinterpret_cast<const char *>( png.data() ), static_cast<std::streamsize>( png.size() ) );
-        file.close();
-        if ( !file ) {
-            throw std::runtime_error( path.string() + ": cannot write the file" );
-        }
+        detail::writeFile( path, png.data(), png.size() );
     }
 
     size_t exportImages( const GameData & data, const Palette & palette, const std::string & file, const std::filesystem::path & dir )
@@ -84,9 +78,7 @@ namespace h2
             if ( images[i].pixels.empty() ) {
                 continue;
             }
-            std::string number = std::to_string( i );
-            number.insert( 0, 3 - std::min<size_t>( number.size(), 3 ), '0' );
-            writePng( target / ( number + ".png" ), toRgba( images[i], palette ) );
+            writePng( target / ( detail::paddedNumber( i ) + ".png" ), toRgba( images[i], palette ) );
             ++written;
         }
         return written;

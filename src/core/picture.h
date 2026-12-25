@@ -1,0 +1,34 @@
+#pragma once
+
+#include <vector>
+
+#include "h2core/asset.h"
+#include "h2core/image.h"
+
+namespace h2::detail
+{
+    enum class Pixels
+    {
+        All,
+        WithoutShadow,
+        OnlyShadow
+    };
+
+    // Draws an image onto another one, cutting off what does not fit.
+    void draw( const Image & source, Image & target, int x, int y, bool mirrored = false, Pixels pixels = Pixels::All );
+
+    struct Rect
+    {
+        int left = 0;
+        int top = 0;
+        int right = 0; // exclusive
+        int bottom = 0;
+    };
+
+    // The area that an image covers when it is drawn as this part.
+    Rect placement( const PicturePart & part, const Image & image );
+
+    // The images to draw for a part at an animation step, from the contents of its file.
+    // Throws std::runtime_error if one does not exist.
+    std::vector<const Image *> imagesOf( const PicturePart & part, const std::vector<Image> & frames, int step );
+}

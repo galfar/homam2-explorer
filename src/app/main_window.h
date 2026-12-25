@@ -4,6 +4,7 @@
 
 #include <QMainWindow>
 
+class AssetBrowser;
 class ImageBrowser;
 class ImageStore;
 class QAction;
@@ -27,6 +28,21 @@ public:
         return _units;
     }
 
+    AssetBrowser * spells() const
+    {
+        return _spells;
+    }
+
+    AssetBrowser * artifacts() const
+    {
+        return _artifacts;
+    }
+
+    AssetBrowser * mapObjects() const
+    {
+        return _mapObjects;
+    }
+
     ImageBrowser * sprites() const
     {
         return _sprites;
@@ -44,6 +60,9 @@ private:
     QStackedWidget * _pages;
     QTabWidget * _tabs;
     UnitBrowser * _units;
+    AssetBrowser * _spells;
+    AssetBrowser * _artifacts;
+    AssetBrowser * _mapObjects;
     ImageBrowser * _sprites;
     ImageBrowser * _tiles;
     QAction * _export;

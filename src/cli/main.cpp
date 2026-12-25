@@ -9,8 +9,11 @@
 #include <string_view>
 #include <vector>
 
+#include "h2core/asset.h"
 #include "h2core/game_data.h"
+#include "h2core/sprite_cache.h"
 #include "h2core/unit.h"
+#include "h2export/asset_export.h"
 #include "h2export/image_export.h"
 #include "h2export/unit_export.h"
 
@@ -21,11 +24,15 @@ namespace
 Usage:
   h2x units [RACE]           List units, optionally of one race
   h2x unit NAME [--data DIR] Show one unit, with its animations if game data is available
+  h2x spells [--data DIR]    List spells
+  h2x artifacts [--data DIR] List artifacts
+  h2x objects [--data DIR]   List objects of the adventure map
   h2x files [--data DIR]     List the files in the game archives
   h2x export NAME [--data DIR] [--out DIR]
-                             Save a unit as sprite sheet, JSON and WAV files, or the images
-                             of an ICN, TIL or BMP file as PNG, in a new folder inside
-                             the --out folder (default: current)
+                             Save a unit as sprite sheet, JSON and WAV files, a spell, artifact
+                             or map object as PNG and JSON files, or the images of an ICN, TIL
+                             or BMP file as PNG, in a new folder inside the --out folder
+                             (default: current)
 
 With --fheroes2, 'unit' and 'export' use a unit's sprites and animations as corrected by fheroes2.
 
@@ -143,22 +150,42 @@ The HOMM2_DIR environment variable is used if --data is not given.
         return h2::GameData( gameDir );
     }
 
-    void exportAsset( const std::string & name, const std::string & gameDir, const std::string & outDir, const h2::Variant variant )
+    void exportItem( const std::string & name, const std::string & gameDir, const std::string & outDir, const h2::Variant variant )
     {
-        // Unlike names of units, file names have an extension.
-        if ( name.find( '.' ) == std::string::npos ) {
-            const h2::Unit & unit = requireUnit( name );
-            const h2::GameData data = openGameData( gameDir );
-            std::cout << "Saved " << unit.name << " to " << h2::exportUnit( data, data.palette(), unit, variant, outDir ).string() << '\n';
+        const h2::GameData data = openGameData( gameDir );
+        if ( const h2::Unit * unit = h2::findUnit( name ) ) {
+            std::cout << "Saved " << unit->name << " to " << h2::exportUnit( data, data.palette(), *unit, variant, outDir ).string() << '\n';
             return;
         }
         if ( variant != h2::Variant::Original ) {
             throw UsageError( "--fheroes2 only works with units" );
         }
 
-        const h2::GameData data = openGameData( gameDir );
+        // Unlike all other names, file names have an extension.
+        if ( name.find( '.' ) == std::string::npos ) {
+            for ( const auto & makeCatalog : { h2::spellCatalog, h2::artifactCatalog, h2::mapObjectCatalog } ) {
+                const std::vector<h2::AssetGroup> catalog = makeCatalog( data );
+                if ( const h2::Asset * asset = h2::findAsset( catalog, name ) ) {
+                    h2::SpriteCache sprites( data );
+                    std::cout << "Saved " << asset->name << " to " << h2::exportAsset( sprites, data.palette(), *asset, outDir ).string() << '\n';
+                    return;
+                }
+            }
+            throw std::runtime_error( "Nothing named '" + name + "', see 'h2x units', 'spells', 'artifacts' and 'objects'" );
+        }
+
         const size_t count = h2::exportImages( data, data.palette(), name, outDir );
         std::cout << "Saved " << count << " images to " << ( std::filesystem::path( outDir ) / std::filesystem::path( name ).stem() ).string() << '\n';
+    }
+
+    void listAssets( const std::vector<h2::AssetGroup> & catalog )
+    {
+        for ( const h2::AssetGroup & group : catalog ) {
+            std::cout << group.title << ": " << group.assets.size() << '\n';
+            for ( const h2::Asset & asset : group.assets ) {
+                std::cout << "  " << std::left << std::setw( 28 ) << asset.id << asset.name << '\n';
+            }
+        }
     }
 
     void listFiles( const std::string & gameDir )
@@ -209,11 +236,20 @@ The HOMM2_DIR environment variable is used if --data is not given.
         else if ( command == "unit" && positional.size() == 2 ) {
             showUnit( positional[1], gameDir, variant );
         }
+        else if ( command == "spells" && positional.size() == 1 ) {
+            listAssets( h2::spellCatalog( openGameData( gameDir ) ) );
+        }
+        else if ( command == "artifacts" && positional.size() == 1 ) {
+            listAssets( h2::artifactCatalog( openGameData( gameDir ) ) );
+        }
+        else if ( command == "objects" && positional.size() == 1 ) {
+            listAssets( h2::mapObjectCatalog( openGameData( gameDir ) ) );
+        }
         else if ( command == "files" && positional.size() == 1 ) {
             listFiles( gameDir );
         }
         else if ( command == "export" && positional.size() == 2 ) {
-            exportAsset( positional[1], gameDir, outDir, variant );
+            exportItem( positional[1], gameDir, outDir, variant );
         }
         else {
             throw UsageError( command.empty() ? "No command given" : "Wrong command or arguments" );

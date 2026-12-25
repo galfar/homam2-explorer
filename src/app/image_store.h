@@ -1,5 +1,6 @@
 #pragma once
 
+#include <functional>
 #include <memory>
 #include <vector>
 
@@ -8,8 +9,10 @@
 #include <QPoint>
 #include <QString>
 
+#include "h2core/asset.h"
 #include "h2core/game_data.h"
 #include "h2core/image.h"
+#include "h2core/sprite_cache.h"
 
 struct Frame
 {
@@ -44,6 +47,16 @@ public:
     // Why the given file could not be loaded. Empty if it could.
     QString error( const QString & file );
 
+    // For galleries: loads one frame of a file, or without a number the most representative one.
+    // The result is null if there is no such image. The function must not outlive the store.
+    std::function<QImage()> imageLoader( const QString & file, int frame = -1 );
+
+    // Draws a picture at an animation step. Throws std::runtime_error if one of its files cannot be used.
+    QImage draw( const h2::Picture & picture, int step = 0 );
+
+    // For galleries: draws a picture when it is first needed. The result is null if that fails.
+    std::function<QImage()> imageLoader( const h2::Picture & picture );
+
 private:
     struct Entry
     {
@@ -56,6 +69,7 @@ private:
     h2::GameData _data;
     h2::Palette _palette;
     QCache<QString, Entry> _cache;
+    h2::SpriteCache _sprites;
 };
 
 // The frame that best represents a file: many start with a tiny placeholder. Returns -1 if there is none.

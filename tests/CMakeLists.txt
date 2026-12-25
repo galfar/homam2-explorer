@@ -9,6 +9,13 @@ h2_deploy_assets(test_game_data)
 add_test(NAME game_data COMMAND test_game_data)
 set_tests_properties(game_data PROPERTIES SKIP_RETURN_CODE 77)
 
+add_executable(test_assets test_assets.cpp)
+target_link_libraries(test_assets PRIVATE h2core h2_warnings)
+# All tests use the same files next to the programs, and two targets must not copy them at the same time.
+add_dependencies(test_assets test_game_data)
+add_test(NAME assets COMMAND test_assets)
+set_tests_properties(assets PROPERTIES SKIP_RETURN_CODE 77)
+
 add_test(NAME cli_unit COMMAND h2x unit phoenix)
 set_tests_properties(cli_unit PROPERTIES PASS_REGULAR_EXPRESSION "Phoenix \\(sorceress, level 6\\)")
 add_test(NAME cli_unknown_unit COMMAND h2x unit nonsense)
@@ -19,7 +26,6 @@ if(TARGET h2app)
   add_executable(test_app test_app.cpp)
   target_link_libraries(test_app PRIVATE h2app h2_warnings)
   h2_deploy_qt(test_app)
-  # It uses the same files next to the program, and two targets must not copy them at the same time.
   add_dependencies(test_app test_game_data)
   add_test(NAME app COMMAND test_app)
   # The time limit matters if an unexpected message box waits for a click.

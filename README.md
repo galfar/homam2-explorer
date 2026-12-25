@@ -5,8 +5,9 @@ It is built on the file format and game logic code of [fheroes2](https://github.
 
 Early stage. So far there is:
 
-- `h2explorer`, a GUI for units with their animations, stats and sounds, and for all sprites and terrain tiles
-- `h2x`, a command-line tool for unit data, archive contents and export
+- `h2explorer`, a GUI for units with their animations, stats and sounds, for spells, artifacts and map objects,
+  and for all sprites and terrain tiles
+- `h2x`, a command-line tool to list and export the same data
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the design and the plan.
 
@@ -53,6 +54,8 @@ The Units tab plays a unit's animations. "Actions" are what you see in battle, "
 they are made of in the game files. fheroes2 corrects some mistakes in the original sprites and animations,
 and the list at the top right switches between both versions.
 
+The Map objects tab shows everything the map editor of fheroes2 can place, including objects fheroes2 has added.
+
 ## Using h2x
 
 ```
@@ -60,6 +63,8 @@ h2x units sorceress
 h2x unit phoenix --data "C:\Games\HoMM 2 Gold"
 h2x files --data "C:\Games\HoMM 2 Gold"
 h2x export phoenix --data "C:\Games\HoMM 2 Gold" --out units
+h2x spells --data "C:\Games\HoMM 2 Gold"
+h2x export chain-lightning --data "C:\Games\HoMM 2 Gold" --out spells
 h2x export PHOENIX.ICN --data "C:\Games\HoMM 2 Gold" --out sprites
 ```
 
@@ -76,6 +81,13 @@ Each unit gets a folder with a sprite sheet (PNG), its sounds (WAV) and a JSON f
 - `animations` refer to `frames` by index. While a unit walks, its position is part of the offsets.
   Subtract `shiftX` from them to show it walking on the spot.
 - `timing` has the milliseconds for a move by one tile (`moveMs`) and for a shot (`shootMs`).
+
+## Exported spells, artifacts and map objects
+
+Each gets a folder with its pictures (PNG) and a JSON file with its texts and properties:
+
+- `pictures` lists the files of each picture. Animated ones have a file for each step, `stepMs` is the time between them.
+- `offset` is where the picture goes relative to the top left corner of the tile that a map object stands on.
 
 ## License
 

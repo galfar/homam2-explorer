@@ -78,6 +78,8 @@ namespace h2
             return _archives;
         }
 
+        bool hasFile( std::string_view name ) const;
+
         // Reads a file from the first archive that has it. Throws std::runtime_error if none does.
         std::vector<uint8_t> readFile( std::string_view name ) const;
 
@@ -89,9 +91,10 @@ namespace h2
         // Reads an 82M file. Throws std::runtime_error if it is missing.
         Sound loadSound( std::string_view name ) const;
 
-        // Decodes an original image file: ICN and TIL files hold any number of images, BMP files one.
+        // Decodes an image file: ICN and TIL files hold any number of images, BMP files one.
+        // Variant::Fheroes2 works with ICN files only. Some get images that the original file does not have.
         // Throws std::runtime_error if the file is missing, damaged, or not an image.
-        std::vector<Image> loadImages( std::string_view name ) const;
+        std::vector<Image> loadImages( std::string_view name, Variant variant = Variant::Original ) const;
 
         // The palette all images use.
         Palette palette() const;

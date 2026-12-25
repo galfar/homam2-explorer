@@ -1,21 +1,11 @@
 #pragma once
 
-#include <vector>
-
 #include "browser.h"
-#include "h2core/unit.h"
 
-class Gallery;
 class ImageStore;
-class QLabel;
-class QLineEdit;
-class QStackedWidget;
-class QTreeWidget;
-class QTreeWidgetItem;
 class UnitView;
-class ZoomSlider;
 
-// The Units tab: a tree of races and units next to the selected unit, or a gallery of the selected race.
+// The Units tab: a tree of races and units.
 class UnitBrowser : public Browser
 {
     Q_OBJECT
@@ -28,22 +18,12 @@ public:
 
     void exportSelection() override;
 
-    QTreeWidget * tree() const
-    {
-        return _tree;
-    }
+protected:
+    void showItem( QTreeWidgetItem * item ) override;
 
 private:
-    void showItem( const QTreeWidgetItem * item );
-    void showGallery( bool gallery );
-    void openGalleryItem( int row );
+    UnitBrowser( UnitView * view, QWidget * parent );
 
     ImageStore * _store = nullptr;
-    QLineEdit * _filter;
-    QTreeWidget * _tree;
-    QStackedWidget * _stack;
-    Gallery * _gallery;
     UnitView * _view;
-    QLabel * _info;
-    ZoomSlider * _zoom;
 };

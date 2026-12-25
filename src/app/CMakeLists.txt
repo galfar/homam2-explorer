@@ -2,6 +2,11 @@ set(CMAKE_AUTOMOC ON)
 
 # A library, so that tests can use the widgets too.
 add_library(h2app STATIC
+  asset_browser.cpp
+  asset_browser.h
+  asset_view.cpp
+  asset_view.h
+  browser.cpp
   browser.h
   export_dialog.cpp
   export_dialog.h

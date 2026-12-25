@@ -14,9 +14,9 @@
 #include "bin_info.h"
 #include "game_assets.h"
 #include "h2d.h"
+#include "icn.h"
 #include "image.h"
 #include "image_decoder.h"
-#include "monster_info.h"
 #include "settings.h"
 #include "text.h"
 
@@ -86,6 +86,16 @@ namespace
             }
         }
         return {};
+    }
+
+    int findIcn( const std::string_view file )
+    {
+        for ( int id = ICN::UNKNOWN + 1; id < ICN::LAST_VALID_FILE_ICN; ++id ) {
+            if ( h2::detail::equalsIgnoreCase( ICN::getIcnFileName( id ), file ) ) {
+                return id;
+            }
+        }
+        throw std::runtime_error( std::string( file ) + ": not an ICN file that fheroes2 knows" );
     }
 
     // The folder with the files that come with this program.
@@ -166,6 +176,11 @@ namespace h2
         _archives.emplace_back( mainArchive );
     }
 
+    bool GameData::hasFile( const std::string_view name ) const
+    {
+        return std::any_of( _archives.begin(), _archives.end(), [name]( const AggArchive & archive ) { return archive.find( name ) != nullptr; } );
+    }
+
     std::vector<uint8_t> GameData::readFile( const std::string_view name ) const
     {
         for ( const AggArchive & archive : _archives ) {
@@ -210,24 +225,7 @@ namespace h2
 
     std::vector<Image> GameData::unitSprites( const Unit & unit, const Variant variant ) const
     {
-        // Also for the fheroes2 variant, because this finds damaged files, which fheroes2 does not check for.
-        std::vector<Image> original = loadImages( unit.spriteFile );
-        if ( variant == Variant::Original ) {
-            return original;
-        }
-
-        initEngine( _gameDir );
-
-        const int icnId = fheroes2::getMonsterData( unit.engineId ).icnId;
-        const uint32_t count = Assets::getImageCount( icnId );
-
-        std::vector<Image> result;
-        result.reserve( count );
-        for ( uint32_t i = 0; i < count; ++i ) {
-            const fheroes2::Sprite & sprite = Assets::getImage( icnId, i );
-            result.push_back( detail::convertImage( sprite, sprite.x(), sprite.y() ) );
-        }
-        return result;
+        return loadImages( unit.spriteFile, variant );
     }
 
     Sound GameData::loadSound( const std::string_view name ) const
@@ -239,8 +237,24 @@ namespace h2
         return { 22050, readFile( name ) };
     }
 
-    std::vector<Image> GameData::loadImages( const std::string_view name ) const
+    std::vector<Image> GameData::loadImages( const std::string_view name, const Variant variant ) const
     {
+        if ( variant == Variant::Fheroes2 ) {
+            const int icnId = findIcn( name );
+            // This finds damaged files, which fheroes2 does not check for.
+            loadImages( name );
+            initEngine( _gameDir );
+
+            std::vector<Image> result;
+            const uint32_t count = Assets::getImageCount( icnId );
+            result.reserve( count );
+            for ( uint32_t i = 0; i < count; ++i ) {
+                const fheroes2::Sprite & sprite = Assets::getImage( icnId, i );
+                result.push_back( detail::convertImage( sprite, sprite.x(), sprite.y() ) );
+            }
+            return result;
+        }
+
         const std::string extension = detail::toLower( name.substr( std::min( name.rfind( '.' ), name.size() ) ) );
         const std::vector<uint8_t> bytes = readFile( name );
 
