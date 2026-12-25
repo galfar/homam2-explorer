@@ -1,0 +1,12 @@
+add_library(h2core STATIC
+  include/h2core/agg_archive.h
+  include/h2core/game_data.h
+  include/h2core/unit.h
+  agg_archive.cpp
+  game_data.cpp
+  unit.cpp)
+
+target_include_directories(h2core PUBLIC include)
+
+# PRIVATE keeps fheroes2 headers away from everything that uses h2core.
+target_link_libraries(h2core PRIVATE fheroes2 h2_warnings)

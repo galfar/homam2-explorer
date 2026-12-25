@@ -1,0 +1,4 @@
+[submodule "external/fheroes2"]
+	path = external/fheroes2
+	url = https://github.com/ihhub/fheroes2.git
+	shallow = true

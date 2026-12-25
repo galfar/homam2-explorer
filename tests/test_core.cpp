@@ -1,0 +1,110 @@
+// Tests that need no game data.
+
+#include <cstdint>
+#include <exception>
+#include <filesystem>
+#include <fstream>
+#include <set>
+#include <string>
+#include <vector>
+
+#include "check.h"
+#include "h2core/agg_archive.h"
+#include "h2core/game_data.h"
+#include "h2core/unit.h"
+
+namespace
+{
+    namespace fs = std::filesystem;
+
+    void append( std::vector<uint8_t> & out, const uint32_t value, const int bytes )
+    {
+        for ( int i = 0; i < bytes; ++i ) {
+            out.push_back( static_cast<uint8_t>( value >> ( 8 * i ) ) );
+        }
+    }
+
+    // One file "A" holding { 1, 2, 3 }. The hash of a single character c is 2 * c.
+    std::vector<uint8_t> tinyArchive( const uint32_t hash, const uint32_t size )
+    {
+        std::vector<uint8_t> bytes;
+        append( bytes, 1, 2 );
+        append( bytes, hash, 4 );
+        append( bytes, 14, 4 );
+        append( bytes, size, 4 );
+        bytes.insert( bytes.end(), { 1, 2, 3 } );
+        bytes.push_back( 'A' );
+        bytes.resize( bytes.size() + 14 );
+        return bytes;
+    }
+
+    fs::path writeFile( const fs::path & path, const std::vector<uint8_t> & bytes )
+    {
+        std::ofstream( path, std::ios::binary ).write( reinterpret_cast<const char *>( bytes.data() ), static_cast<std::streamsize>( bytes.size() ) );
+        return path;
+    }
+
+    void testUnits()
+    {
+        CHECK( h2::units().size() == 66 );
+
+        std::set<std::string> ids;
+        for ( const h2::Unit & unit : h2::units() ) {
+            ids.insert( unit.id );
+            CHECK( unit.hp > 0 );
+            CHECK( unit.damageMin <= unit.damageMax );
+            CHECK( !unit.spriteFile.empty() );
+            CHECK( !unit.animationFile.empty() );
+        }
+        CHECK( ids.size() == h2::units().size() );
+
+        const h2::Unit * phoenix = h2::findUnit( "PHOENIX" );
+        CHECK( phoenix != nullptr );
+        if ( phoenix != nullptr ) {
+            CHECK( phoenix->race == h2::Race::Sorceress );
+            CHECK( phoenix->attack == 12 && phoenix->defense == 10 );
+            CHECK( phoenix->damageMin == 20 && phoenix->damageMax == 40 );
+            CHECK( phoenix->hp == 100 );
+            CHECK( phoenix->cost.gold == 1500 && phoenix->cost.mercury == 1 );
+            CHECK( phoenix->spriteFile == "PHOENIX.ICN" );
+        }
+
+        CHECK( h2::findUnit( "Grand Elf" ) != nullptr );
+        CHECK( h2::findUnit( "Grand Elf" ) == h2::findUnit( "grand-elf" ) );
+        CHECK( h2::findUnit( "nonsense" ) == nullptr );
+    }
+
+    void testArchive( const fs::path & dir )
+    {
+        const h2::AggArchive archive( writeFile( dir / "good.agg", tinyArchive( 2 * 'A', 3 ) ) );
+        CHECK( archive.entries().size() == 1 );
+        CHECK( archive.find( "b" ) == nullptr );
+
+        const h2::ArchiveEntry * entry = archive.find( "a" );
+        CHECK( entry != nullptr );
+        if ( entry != nullptr ) {
+            CHECK( ( archive.read( *entry ) == std::vector<uint8_t>{ 1, 2, 3 } ) );
+        }
+
+        CHECK_THROWS( h2::AggArchive( dir / "missing.agg" ) );
+        CHECK_THROWS( h2::AggArchive( writeFile( dir / "empty.agg", {} ) ) );
+        CHECK_THROWS( h2::AggArchive( writeFile( dir / "hash.agg", tinyArchive( 1, 3 ) ) ) );
+        CHECK_THROWS( h2::AggArchive( writeFile( dir / "size.agg", tinyArchive( 2 * 'A', 1000 ) ) ) );
+        CHECK_THROWS( h2::AggArchive( writeFile( dir / "count.agg", { 0xFF, 0xFF, 0, 0 } ) ) );
+    }
+}
+
+int main()
+{
+    const fs::path dir = fs::current_path() / "test_core_files";
+    fs::create_directories( dir );
+
+    testUnits();
+    testArchive( dir );
+
+    // A folder without game data, and one that does not exist.
+    CHECK_THROWS( h2::GameData{ dir } );
+    CHECK_THROWS( h2::GameData{ dir / "missing" } );
+
+    return failures == 0 ? 0 : 1;
+}
