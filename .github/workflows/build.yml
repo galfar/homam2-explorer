@@ -87,8 +87,10 @@ jobs:
         if: steps.demo.outputs.cache-hit != 'true'
         run: |
           curl --fail --location --retry 5 --retry-all-errors --output h2demo.zip "$DEMO_URL"
-          echo "$DEMO_SHA256  h2demo.zip" | shasum -a 256 -c
-          unzip -q h2demo.zip -d demo
+          [ "$(cmake -E sha256sum h2demo.zip | cut -d ' ' -f 1)" = "$DEMO_SHA256" ]
+          mkdir -p demo
+          cd demo
+          cmake -E tar xf ../h2demo.zip
 
       - name: Test
         run: HOMM2_DIR="$GITHUB_WORKSPACE/demo" ctest --test-dir build/ci -C Release --output-on-failure --parallel 4
