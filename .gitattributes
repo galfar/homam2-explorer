@@ -1,2 +1,4 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+# Patches with other line endings cannot be applied.
+/cmake/vcpkg-ports/** text eol=lf
