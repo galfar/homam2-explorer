@@ -49,6 +49,12 @@ namespace
                                                          { ObjectGroup::STREAMS, "Streams", "Stream" } } };
     static_assert( groupInfos.size() + 1 == static_cast<size_t>( ObjectGroup::GROUP_COUNT ), "Every group but NONE must be listed" );
 
+    const GroupInfo * findGroup( const ObjectGroup group )
+    {
+        const auto it = std::find_if( groupInfos.begin(), groupInfos.end(), [group]( const GroupInfo & info ) { return info.group == group; } );
+        return it == groupInfos.end() ? nullptr : &*it;
+    }
+
     constexpr std::array<const char *, 7> colorNames = { "Blue", "Green", "Red", "Yellow", "Orange", "Purple", "Gray" };
 
     // In the order the map editor of fheroes2 numbers them.
@@ -239,6 +245,18 @@ namespace h2::detail
             add( part );
         }
         return picture;
+    }
+
+    std::string groupTitle( const ObjectGroup group )
+    {
+        const GroupInfo * info = findGroup( group );
+        return info == nullptr ? std::string{} : info->title;
+    }
+
+    std::string objectName( const ObjectGroup group, const size_t index )
+    {
+        const GroupInfo * info = findGroup( group );
+        return info == nullptr ? std::string{} : nameOf( *info, Maps::getObjectsByGroup( group ).at( index ), index );
     }
 }
 

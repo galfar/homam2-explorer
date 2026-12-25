@@ -6,7 +6,7 @@ It is built on the file format and game logic code of [fheroes2](https://github.
 Early stage. So far there is:
 
 - `h2explorer`, a GUI for units with their animations, stats and sounds, for spells, artifacts and map objects,
-  and for all sprites and terrain tiles
+  for maps, and for all sprites and terrain tiles
 - `h2x`, a command-line tool to list and export the same data
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the design and the plan.
@@ -56,6 +56,10 @@ and the list at the top right switches between both versions.
 
 The Map objects tab shows everything the map editor of fheroes2 can place, including objects fheroes2 has added.
 
+The Maps tab lists the maps and campaign maps in the `MAPS` folder of the game, and the maps that come with fheroes2.
+Choose an object from the list to find it on the map, or click on the map to see what is there. Maps look as they do in
+the map editor, so random towns, heroes and monsters are not replaced by real ones. They are only animated at 100% or more.
+
 ## Using h2x
 
 ```
@@ -66,7 +70,11 @@ h2x export phoenix --data "C:\Games\HoMM 2 Gold" --out units
 h2x spells --data "C:\Games\HoMM 2 Gold"
 h2x export chain-lightning --data "C:\Games\HoMM 2 Gold" --out spells
 h2x export PHOENIX.ICN --data "C:\Games\HoMM 2 Gold" --out sprites
+h2x maps --data "C:\Games\HoMM 2 Gold"
+h2x export BROKENA.MP2 --data "C:\Games\HoMM 2 Gold" --out maps
 ```
+
+A map can also be the path of a file that is somewhere else.
 
 Add `--fheroes2` to `unit` or to the export of a unit to get the version corrected by fheroes2.
 
@@ -89,9 +97,17 @@ Each gets a folder with its pictures (PNG) and a JSON file with its texts and pr
 - `pictures` lists the files of each picture. Animated ones have a file for each step, `stepMs` is the time between them.
 - `offset` is where the picture goes relative to the top left corner of the tile that a map object stands on.
 
+## Exported maps
+
+Each map gets a folder with a picture of the whole map (PNG), a small overview with one pixel for each tile, and a JSON file:
+
+- `properties` has the players, the conditions for victory and defeat, timed events and rumors.
+- `objects` lists what heroes can interact with. `tile` is the position (x, y) counted from the top left corner, and the
+  `properties` of an object are what the author of the map has set, such as the army of a town or the text of a sign.
+
 ## License
 
 GPL v3, see [LICENSE](LICENSE). No game assets are included, you need your own copy of the game.
 
 The build copies `resurrection.h2d`, artwork made by the fheroes2 project, next to the programs. It is licensed under
-[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). It also copies the maps that come with fheroes2.

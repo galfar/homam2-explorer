@@ -1,6 +1,7 @@
 #include "image_view.h"
 
 #include <algorithm>
+#include <cmath>
 
 #include <QGraphicsPixmapItem>
 #include <QGraphicsScene>
@@ -52,13 +53,24 @@ void ImageView::showImageAt( const QImage & image, const QPoint & position )
 
 void ImageView::setZoom( const int zoom )
 {
-    const int limited = std::clamp( zoom, 1, 16 );
+    const int limited = std::clamp( zoom, _minimumZoom, 16 );
     if ( limited == _zoom ) {
         return;
     }
     _zoom = limited;
-    setTransform( QTransform::fromScale( _zoom, _zoom ) );
+    setTransform( QTransform::fromScale( zoomFactor(), zoomFactor() ) );
     emit zoomChanged( _zoom );
+}
+
+void ImageView::setMinimumZoom( const int zoom )
+{
+    _minimumZoom = zoom;
+    setZoom( _zoom );
+}
+
+double ImageView::zoomFactor() const
+{
+    return _zoom >= 1 ? _zoom : std::ldexp( 1.0, _zoom - 1 );
 }
 
 void ImageView::wheelEvent( QWheelEvent * event )

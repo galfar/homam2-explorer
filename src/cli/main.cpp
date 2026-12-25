@@ -11,10 +11,12 @@
 
 #include "h2core/asset.h"
 #include "h2core/game_data.h"
+#include "h2core/map.h"
 #include "h2core/sprite_cache.h"
 #include "h2core/unit.h"
 #include "h2export/asset_export.h"
 #include "h2export/image_export.h"
+#include "h2export/map_export.h"
 #include "h2export/unit_export.h"
 
 namespace
@@ -27,12 +29,14 @@ Usage:
   h2x spells [--data DIR]    List spells
   h2x artifacts [--data DIR] List artifacts
   h2x objects [--data DIR]   List objects of the adventure map
+  h2x maps [--data DIR]      List maps
   h2x files [--data DIR]     List the files in the game archives
   h2x export NAME [--data DIR] [--out DIR]
                              Save a unit as sprite sheet, JSON and WAV files, a spell, artifact
-                             or map object as PNG and JSON files, or the images of an ICN, TIL
-                             or BMP file as PNG, in a new folder inside the --out folder
-                             (default: current)
+                             or map object as PNG and JSON files, a map (its file name, or the
+                             path of any other map file) as PNG and JSON files, or the images
+                             of an ICN, TIL or BMP file as PNG, in a new folder inside the
+                             --out folder (default: current)
 
 With --fheroes2, 'unit' and 'export' use a unit's sprites and animations as corrected by fheroes2.
 
@@ -161,6 +165,16 @@ The HOMM2_DIR environment variable is used if --data is not given.
             throw UsageError( "--fheroes2 only works with units" );
         }
 
+        const std::filesystem::path path = std::filesystem::u8path( name );
+        if ( h2::isMapFile( path ) ) {
+            const std::vector<h2::MapGroup> catalog = h2::mapCatalog( data );
+            const h2::MapFile * file = h2::findMap( catalog, name );
+            const h2::Map map = h2::loadMap( file == nullptr ? path : file->path );
+            h2::SpriteCache sprites( data );
+            std::cout << "Saved " << map.name << " to " << h2::exportMap( sprites, data.palette(), map, outDir ).string() << '\n';
+            return;
+        }
+
         // Unlike all other names, file names have an extension.
         if ( name.find( '.' ) == std::string::npos ) {
             for ( const auto & makeCatalog : { h2::spellCatalog, h2::artifactCatalog, h2::mapObjectCatalog } ) {
@@ -184,6 +198,17 @@ The HOMM2_DIR environment variable is used if --data is not given.
             std::cout << group.title << ": " << group.assets.size() << '\n';
             for ( const h2::Asset & asset : group.assets ) {
                 std::cout << "  " << std::left << std::setw( 28 ) << asset.id << asset.name << '\n';
+            }
+        }
+    }
+
+    void listMaps( const std::vector<h2::MapGroup> & catalog )
+    {
+        for ( const h2::MapGroup & group : catalog ) {
+            std::cout << group.title << ": " << group.maps.size() << '\n';
+            for ( const h2::MapFile & map : group.maps ) {
+                std::cout << "  " << std::left << std::setw( 28 ) << map.path.filename().u8string() << std::right << std::setw( 3 ) << map.size << "  " << map.name
+                          << '\n';
             }
         }
     }
@@ -244,6 +269,9 @@ The HOMM2_DIR environment variable is used if --data is not given.
         }
         else if ( command == "objects" && positional.size() == 1 ) {
             listAssets( h2::mapObjectCatalog( openGameData( gameDir ) ) );
+        }
+        else if ( command == "maps" && positional.size() == 1 ) {
+            listMaps( h2::mapCatalog( openGameData( gameDir ) ) );
         }
         else if ( command == "files" && positional.size() == 1 ) {
             listFiles( gameDir );

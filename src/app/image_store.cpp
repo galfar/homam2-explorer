@@ -4,6 +4,7 @@
 #include <exception>
 
 #include <QFileInfo>
+#include <QList>
 
 namespace
 {
@@ -98,6 +99,20 @@ std::function<QImage()> ImageStore::imageLoader( const h2::Picture & picture )
         }
         return image;
     };
+}
+
+QImage opaqueImage( const h2::Image & image, const h2::Palette & palette )
+{
+    if ( image.pixels.empty() ) {
+        return {};
+    }
+    QImage result = QImage( image.pixels.data(), image.width, image.height, image.width, QImage::Format_Indexed8 ).copy();
+    QList<QRgb> colors;
+    for ( const h2::Color & color : palette.colors ) {
+        colors << qRgb( color.r, color.g, color.b );
+    }
+    result.setColorTable( colors );
+    return result;
 }
 
 int representativeFrame( const Frames & frames )

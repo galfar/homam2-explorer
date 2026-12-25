@@ -2,41 +2,12 @@
 
 #include <string>
 #include <utility>
-#include <variant>
 #include <vector>
 
 #include "file_io.h"
 #include "h2export/image_export.h"
 #include "json_writer.h"
-
-namespace
-{
-    // "Spell points" becomes "spellPoints".
-    std::string jsonKey( const std::string & name )
-    {
-        std::string key;
-        bool startsWord = false;
-        for ( const char c : name ) {
-            if ( c == ' ' ) {
-                startsWord = true;
-                continue;
-            }
-            const bool isUpper = c >= 'A' && c <= 'Z';
-            const bool isLower = c >= 'a' && c <= 'z';
-            if ( startsWord && isLower ) {
-                key += static_cast<char>( c - 'a' + 'A' );
-            }
-            else if ( !startsWord && isUpper ) {
-                key += static_cast<char>( c - 'A' + 'a' );
-            }
-            else {
-                key += c;
-            }
-            startsWord = false;
-        }
-        return key;
-    }
-}
+#include "property_json.h"
 
 namespace h2
 {
@@ -52,24 +23,7 @@ namespace h2
         json.value( "name", asset.name );
         json.value( "description", asset.description );
 
-        json.beginObject( "properties" );
-        for ( const Property & property : asset.properties ) {
-            const std::string key = jsonKey( property.name );
-            if ( const int * number = std::get_if<int>( &property.value ) ) {
-                json.value( key, *number );
-            }
-            else if ( const std::string * text = std::get_if<std::string>( &property.value ) ) {
-                json.value( key, *text );
-            }
-            else {
-                json.beginArray( key );
-                for ( const std::string & part : std::get<std::vector<std::string>>( property.value ) ) {
-                    json.value( {}, part );
-                }
-                json.endArray();
-            }
-        }
-        json.endObject();
+        detail::writeProperties( json, asset.properties );
 
         json.beginArray( "pictures" );
         for ( const Picture & picture : asset.pictures ) {

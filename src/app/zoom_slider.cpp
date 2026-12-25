@@ -10,9 +10,8 @@
 
 namespace
 {
-    // One step of the slider, in percent. Single images only have whole multiples, to keep all pixels the same size.
+    // One step of the slider for galleries, in percent. The steps of single images are up to ImageView.
     constexpr int galleryStep = 25;
-    constexpr int viewStep = 100;
 }
 
 ZoomSlider::ZoomSlider( Gallery * gallery, ImageView * view, QWidget * parent )
@@ -49,7 +48,7 @@ void ZoomSlider::control( const bool gallery )
 {
     const QSignalBlocker blocker( _slider );
     _controlsGallery = gallery;
-    _slider->setRange( gallery ? 2 : 1, 16 );
+    _slider->setRange( gallery ? 2 : _view->minimumZoom(), 16 );
     _slider->setValue( gallery ? _gallery->zoom() / galleryStep : _view->zoom() );
     updateLabel();
 }
@@ -67,5 +66,5 @@ void ZoomSlider::applyValue()
 
 void ZoomSlider::updateLabel()
 {
-    _label->setText( QString( "%1%" ).arg( _slider->value() * ( _controlsGallery ? galleryStep : viewStep ) ) );
+    _label->setText( QString( "%1%" ).arg( _controlsGallery ? _gallery->zoom() : _view->zoomFactor() * 100 ) );
 }

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <string>
 #include <vector>
 
 #include "h2core/asset.h"
@@ -9,6 +10,7 @@
 
 namespace Maps
 {
+    enum class ObjectGroup : uint8_t;
     struct ObjectInfo;
 }
 
@@ -30,4 +32,10 @@ namespace h2::detail
 
     // The first tile of the object is at the origin.
     Picture objectPicture( const Maps::ObjectInfo & object );
+
+    // For example "Mines". Empty if there is no such group.
+    std::string groupTitle( Maps::ObjectGroup group );
+
+    // The name of an object by its number in the tables of fheroes2, for example "Gold Mine". The number must be valid.
+    std::string objectName( Maps::ObjectGroup group, size_t index );
 }

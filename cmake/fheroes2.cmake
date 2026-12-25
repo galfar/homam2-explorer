@@ -59,16 +59,19 @@ target_link_libraries(fheroes2 PUBLIC
   ZLIB::ZLIB
   Threads::Threads)
 
-# fheroes2 needs its own artwork for some corrected sprites. This puts it where h2core looks for it, next to a program.
+# fheroes2 needs its own artwork for some corrected sprites. This puts it, and the maps that come with fheroes2,
+# where h2core looks for them, next to a program.
 function(h2_deploy_assets target)
   get_target_property(is_bundle ${target} MACOSX_BUNDLE)
   if(APPLE AND is_bundle)
-    set(dir $<TARGET_BUNDLE_CONTENT_DIR:${target}>/Resources/files/data)
+    set(dir $<TARGET_BUNDLE_CONTENT_DIR:${target}>/Resources/files)
   else()
-    set(dir $<TARGET_FILE_DIR:${target}>/files/data)
+    set(dir $<TARGET_FILE_DIR:${target}>/files)
   endif()
+  file(GLOB maps ${FHEROES2_ROOT}/maps/*.fh2m)
   add_custom_command(TARGET ${target} POST_BUILD
-    COMMAND ${CMAKE_COMMAND} -E make_directory ${dir}
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different ${FHEROES2_ROOT}/files/data/resurrection.h2d ${dir}
+    COMMAND ${CMAKE_COMMAND} -E make_directory ${dir}/data ${dir}/maps
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different ${FHEROES2_ROOT}/files/data/resurrection.h2d ${dir}/data
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different ${maps} ${dir}/maps
     VERBATIM)
 endfunction()

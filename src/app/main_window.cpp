@@ -18,8 +18,10 @@
 #include "asset_browser.h"
 #include "h2core/asset.h"
 #include "h2core/catalog.h"
+#include "h2core/map.h"
 #include "image_browser.h"
 #include "image_store.h"
+#include "map_browser.h"
 #include "unit_browser.h"
 
 MainWindow::MainWindow( QWidget * parent )
@@ -30,6 +32,7 @@ MainWindow::MainWindow( QWidget * parent )
     , _spells( new AssetBrowser )
     , _artifacts( new AssetBrowser )
     , _mapObjects( new AssetBrowser )
+    , _maps( new MapBrowser )
     , _sprites( new ImageBrowser )
     , _tiles( new ImageBrowser )
 {
@@ -48,6 +51,7 @@ MainWindow::MainWindow( QWidget * parent )
     _tabs->addTab( _spells, tr( "Spells" ) );
     _tabs->addTab( _artifacts, tr( "Artifacts" ) );
     _tabs->addTab( _mapObjects, tr( "Map objects" ) );
+    _tabs->addTab( _maps, tr( "Maps" ) );
     _tabs->addTab( _sprites, tr( "Sprites" ) );
     _tabs->addTab( _tiles, tr( "Tiles" ) );
     _pages->addWidget( start );
@@ -75,6 +79,7 @@ bool MainWindow::openGameFolder( const QString & dir )
         std::vector<h2::AssetGroup> spells = h2::spellCatalog( store->data() );
         std::vector<h2::AssetGroup> artifacts = h2::artifactCatalog( store->data() );
         std::vector<h2::AssetGroup> mapObjects = h2::mapObjectCatalog( store->data() );
+        std::vector<h2::MapGroup> maps = h2::mapCatalog( store->data() );
         const h2::ImageGroup sprites = h2::spriteCatalog( store->data() );
         const h2::ImageGroup tiles = h2::tileCatalog( store->data() );
 
@@ -83,6 +88,7 @@ bool MainWindow::openGameFolder( const QString & dir )
         _spells->setContents( store.get(), std::move( spells ) );
         _artifacts->setContents( store.get(), std::move( artifacts ) );
         _mapObjects->setContents( store.get(), std::move( mapObjects ) );
+        _maps->setContents( store.get(), std::move( maps ) );
         _sprites->setContents( store.get(), sprites );
         _tiles->setContents( store.get(), tiles );
         _store = std::move( store );

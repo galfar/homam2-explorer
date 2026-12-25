@@ -1,9 +1,6 @@
 #include "asset_view.h"
 
 #include <exception>
-#include <string>
-#include <variant>
-#include <vector>
 
 #include <QComboBox>
 #include <QFormLayout>
@@ -14,24 +11,10 @@
 
 #include "image_store.h"
 #include "image_view.h"
+#include "property_form.h"
 
 namespace
 {
-    QString valueText( const h2::Property & property )
-    {
-        if ( const int * number = std::get_if<int>( &property.value ) ) {
-            return QString::number( *number );
-        }
-        if ( const std::string * text = std::get_if<std::string>( &property.value ) ) {
-            return QString::fromStdString( *text );
-        }
-        QStringList parts;
-        for ( const std::string & part : std::get<std::vector<std::string>>( property.value ) ) {
-            parts << QString::fromStdString( part );
-        }
-        return parts.join( ", " );
-    }
-
     // "small-icon" becomes "Small icon".
     QString pictureTitle( const h2::Picture & picture )
     {
@@ -104,15 +87,7 @@ void AssetView::setAsset( ImageStore & store, const h2::Asset & asset )
     _description->setText( QString::fromStdString( asset.description ) );
     _description->setVisible( !asset.description.empty() );
 
-    while ( _properties->rowCount() > 0 ) {
-        _properties->removeRow( 0 );
-    }
-    for ( const h2::Property & property : asset.properties ) {
-        auto * value = new QLabel( valueText( property ) );
-        value->setWordWrap( true );
-        value->setTextInteractionFlags( Qt::TextSelectableByMouse );
-        _properties->addRow( QString::fromStdString( property.name ), value );
-    }
+    fillForm( _properties, asset.properties, ", " );
 
     {
         const QSignalBlocker blocker( _pictures );

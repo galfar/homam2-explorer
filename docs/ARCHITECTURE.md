@@ -1,6 +1,6 @@
 # HoMaM2 Explorer: feasibility and architecture
 
-Status: milestone 0 is done except for a macOS build, milestones 1, 2 and 4 are done. The findings below are from 2026-12-25 and refer to fheroes2 `master` at `89bd46b`.
+Status: milestone 0 is done except for a macOS build, milestones 1, 2, 4 and 5 are done. Milestone 3 has been postponed. The findings below are from 2026-12-25 and refer to fheroes2 `master` at `89bd46b`.
 The submodule is pinned to release 1.1.18.
 
 ## Verdict
@@ -38,7 +38,11 @@ corrects the sprites of six units: Swordsman, Master Swordsman, Champion, Phoeni
 
 Milestone 4 added a check that all 65 spells, 99 artifacts and 1,310 map objects have complete pictures at every animation step.
 
-**Not tested yet:** `.mp2` maps, macOS builds.
+Milestone 5 loads all 149 maps of the GOG release and the 13 of fheroes2. Every one was also drawn with the renderer of
+fheroes2's own map editor, in a temporary program that is not part of this repository: **all 162 pictures were identical
+to ours, pixel by pixel**. That comparison covered one animation step per map, a different one for most of them.
+
+**Not tested yet:** macOS builds. Milestones 4 and 5 were only tested on Windows.
 Linux was tested on Ubuntu 22.04 (GCC 11, SDL2 2.0.20, SDL2_mixer 2.0.4), including the game data check.
 
 ## What fheroes2 gives us
@@ -56,8 +60,8 @@ Linux was tested on Ubuntu 22.04 (GCC 11, SDL2 2.0.20, SDL2_mixer 2.0.4), includ
 | Music | XMI | `Music::Xmi2Mid` | Converts to MIDI |
 | Video | SMK | `engine/smk_decoder` | Direct |
 | Maps | FH2M | `Maps::Map_Format::loadMap` | Direct |
-| Maps | MP2, MX2 | `World::LoadMapMP2` | Goes through the global `World` |
-| Map rendering | | `maps_tiles_render` | **Write our own.** Upstream's needs the game's UI objects |
+| Maps | MP2, MX2 | `MP2::loadTile`, `MP2::loadAddon` | Tiles only. `World::LoadMapMP2` starts a game: it replaces random objects and fills the global `World` |
+| Map rendering | | `maps_tiles_render` | **Our own.** Upstream's needs the game's UI objects and the global `World` |
 
 Stats are fheroes2's own tables, not values read from the original executable.
 
@@ -170,6 +174,7 @@ fill the tree and provide the view.
 |---|---|---|
 | Units | `UnitBrowser` | `h2::units()`, with a viewer for animations, stats and sounds |
 | Spells, Artifacts, Map objects | `AssetBrowser` | An `h2::Asset` catalog |
+| Maps | `MapBrowser` | `h2::mapCatalog()`, with a viewer that draws the visible part of a map |
 | Sprites, Tiles | `ImageBrowser` | Files of the archives. The game has no grouping of its own, so `h2core/catalog.h` derives one from file names |
 
 An `h2::Asset` has an ID, a name, a description, a list of named properties, and pictures. The GUI, the JSON export and
@@ -178,6 +183,25 @@ An `h2::Asset` has an ID, a name, a description, a list of named properties, and
 A picture is a list of *parts*: an image of an ICN file and where it goes. Most map objects consist of several, one for each
 tile. `h2::compose` draws them for a given animation step. Map objects use the sprites as in fheroes2, because its object
 tables refer to images that it adds to the original files. Spells and artifacts show the original icons.
+
+### Maps
+
+`h2::loadMap` reads both formats into the same structure: texts and rules, a list of objects, and for each tile its terrain
+and the image parts on it. Nothing goes through fheroes2's `World`, so any number of maps can be open.
+
+| Format | How it is read |
+|---|---|
+| FH2M | fheroes2 parses the file and converts older versions. Its object tables say which parts an object has. It picks the images of some roads at random while converting, so we reset its random numbers to always get the same map |
+| MP2, MX2, H2C, HXC | Our own reader, because upstream's is tied to `World`. The file already lists the parts of each tile. Objects are recognized by them |
+
+`h2::MapPainter` puts all parts into drawing order once, then draws any area at any animation step by going through that
+list. The order follows `Interface::GameArea::Redraw`: ground layers, shadows, objects, then the upper parts of tall ones.
+Heroes, monsters and boats are larger than their tile and are cut into tiles, which are drawn at different points of that order.
+
+The GUI draws only the visible part, which takes a few milliseconds. Zoomed out it shows a shrunken picture of the whole map.
+
+Not shown: the moving water and lava, which the game does by changing the palette. Texts are read as Windows-1252, since
+the files do not say which character set they use. Maps in Polish or Russian, for example, will have wrong letters.
 
 ### Unit export
 
@@ -224,7 +248,7 @@ Milestone 0 carries the remaining platform risk. Milestone 1 needs real game dat
 |---|---|
 | Linux or macOS build trouble | CI on all three from milestone 0. fheroes2 itself supports all of them |
 | An upstream refactor breaks the adapter | Pinned release, one adapter library, tests that run on every bump |
-| MP2 loading depends on more game state than expected | Scheduled last. FH2M does not have this dependency |
+| Our MP2 reader or renderer differs from fheroes2 | Compared with its map editor, see above. Repeat this when the submodule is bumped |
 | Upstream decoders trust their input | `h2core` validates every file before decoding, and reports bad ones |
 | No game data in CI | Use `resurrection.h2d`, the bundled maps and small synthetic files. Test original assets locally |
 

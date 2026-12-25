@@ -27,21 +27,20 @@ namespace
         out.insert( out.end(), data.begin(), data.end() );
         appendBE32( out, static_cast<uint32_t>( crc32( 0, out.data() + begin, static_cast<uInt>( out.size() - begin ) ) ) );
     }
-}
 
-namespace h2
-{
-    void writePng( const std::filesystem::path & path, const RgbaImage & image )
+    // Pixels are RGBA colors (4 bytes) or, together with a palette, indices into it (1 byte).
+    void writePixels( const std::filesystem::path & path, const int width, const int height, const std::vector<uint8_t> & pixels, const size_t pixelSize,
+                      const h2::Palette * palette )
     {
-        const size_t rowSize = static_cast<size_t>( image.width ) * 4;
-        if ( image.width <= 0 || image.height <= 0 || image.pixels.size() != rowSize * static_cast<size_t>( image.height ) ) {
+        const size_t rowSize = static_cast<size_t>( width ) * pixelSize;
+        if ( width <= 0 || height <= 0 || pixels.size() != rowSize * static_cast<size_t>( height ) ) {
             throw std::runtime_error( path.string() + ": cannot write an empty image" );
         }
 
         // Every row starts with a filter type, 0 means the row is stored as it is.
         std::vector<uint8_t> rows;
-        rows.reserve( ( rowSize + 1 ) * static_cast<size_t>( image.height ) );
-        for ( auto row = image.pixels.begin(); row != image.pixels.end(); row += static_cast<std::ptrdiff_t>( rowSize ) ) {
+        rows.reserve( ( rowSize + 1 ) * static_cast<size_t>( height ) );
+        for ( auto row = pixels.begin(); row != pixels.end(); row += static_cast<std::ptrdiff_t>( rowSize ) ) {
             rows.push_back( 0 );
             rows.insert( rows.end(), row, row + static_cast<std::ptrdiff_t>( rowSize ) );
         }
@@ -54,16 +53,41 @@ namespace h2
         compressed.resize( compressedSize );
 
         std::vector<uint8_t> header;
-        appendBE32( header, static_cast<uint32_t>( image.width ) );
-        appendBE32( header, static_cast<uint32_t>( image.height ) );
-        header.insert( header.end(), { 8, 6, 0, 0, 0 } ); // 8 bits per channel, RGBA, no interlacing
+        appendBE32( header, static_cast<uint32_t>( width ) );
+        appendBE32( header, static_cast<uint32_t>( height ) );
+        // 8 bits per channel or index, RGBA or indexed, no interlacing.
+        header.insert( header.end(), { 8, static_cast<uint8_t>( palette == nullptr ? 6 : 3 ), 0, 0, 0 } );
 
         std::vector<uint8_t> png = { 0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n' };
         appendChunk( png, "IHDR", header );
+        if ( palette != nullptr ) {
+            std::vector<uint8_t> colors;
+            for ( const h2::Color & color : palette->colors ) {
+                colors.insert( colors.end(), { color.r, color.g, color.b } );
+            }
+            appendChunk( png, "PLTE", colors );
+        }
         appendChunk( png, "IDAT", compressed );
         appendChunk( png, "IEND", {} );
 
-        detail::writeFile( path, png.data(), png.size() );
+        h2::detail::writeFile( path, png.data(), png.size() );
+    }
+}
+
+namespace h2
+{
+    void writePng( const std::filesystem::path & path, const RgbaImage & image )
+    {
+        writePixels( path, image.width, image.height, image.pixels, 4, nullptr );
+    }
+
+    void writePng( const std::filesystem::path & path, const Image & image, const Palette & palette )
+    {
+        if ( !image.transform.empty() ) {
+            writePng( path, toRgba( image, palette ) );
+            return;
+        }
+        writePixels( path, image.width, image.height, image.pixels, 1, &palette );
     }
 
     size_t exportImages( const GameData & data, const Palette & palette, const std::string & file, const std::filesystem::path & dir )

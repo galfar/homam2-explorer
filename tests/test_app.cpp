@@ -11,11 +11,15 @@
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QGraphicsPixmapItem>
+#include <QGraphicsScene>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QLabel>
 #include <QLineEdit>
 #include <QListWidget>
+#include <QMouseEvent>
+#include <QPainter>
 #include <QPixmap>
 #include <QSlider>
 #include <QTabWidget>
@@ -26,10 +30,13 @@
 #include "asset_browser.h"
 #include "check.h"
 #include "gallery.h"
+#include "h2core/map.h"
 #include "image_browser.h"
 #include "image_store.h"
 #include "image_view.h"
 #include "main_window.h"
+#include "map_browser.h"
+#include "map_view.h"
 #include "sound_player.h"
 #include "unit_browser.h"
 #include "unit_view.h"
@@ -167,6 +174,97 @@ namespace
         CHECK( QDir( path ).entryList( QDir::Dirs | QDir::NoDotAndDotDot ).size() == 1 + 13 );
     }
 
+    void testMaps( MainWindow & window, const QString & gameDir )
+    {
+        MapBrowser * browser = window.maps();
+        window.findChild<QTabWidget *>()->setCurrentWidget( browser );
+        CHECK( browser->tree()->topLevelItemCount() == 5 );
+        select( window, browser, "Maps for fheroes2", "maps" );
+        CHECK( browser->findChild<Gallery *>()->model()->rowCount() >= 13 );
+
+        select( window, browser, "Broken Alliance", "map" );
+        auto * view = browser->findChild<MapView *>();
+        ImageView * image = view->imageView();
+        CHECK( image->sceneRect().size() == QSizeF( 72 * 32, 72 * 32 ) );
+
+        // Only whole multiples can be compared with the export. This is the picture at the first step.
+        QTemporaryDir dir( "test_app_export_XXXXXX" );
+        const QString path = QFileInfo( dir.path() ).absoluteFilePath();
+        exportTo( browser, path );
+        const QImage exported( path + "/brokena-mp2/brokena-mp2.png" );
+        CHECK( exported.size() == QSize( 72 * 32, 72 * 32 ) );
+        ImageStore store( gameDir );
+        MapView still;
+        still.setAttribute( Qt::WA_DontShowOnScreen );
+        for ( const h2::MapGroup & group : h2::mapCatalog( store.data() ) ) {
+            for ( const h2::MapFile & map : group.maps ) {
+                if ( map.id == "brokena-mp2" ) {
+                    still.openMap( store, map );
+                }
+            }
+        }
+        QImage drawn( 500, 400, QImage::Format_RGB32 );
+        QPainter painter( &drawn );
+        still.imageView()->scene()->render( &painter, drawn.rect(), QRectF( 700, 900, 500, 400 ) );
+        painter.end();
+
+        // A file that is gone gives a message, and the view can still show others.
+        h2::MapFile gone;
+        gone.path = "gone.mp2";
+        gone.name = "Gone";
+        still.openMap( store, gone );
+        CHECK( still.objectList()->topLevelItemCount() == 0 );
+        bool hasMessage = false;
+        for ( const QLabel * label : still.findChildren<QLabel *>() ) {
+            hasMessage = hasMessage || ( !label->isHidden() && label->text().contains( "gone.mp2" ) );
+        }
+        CHECK( hasMessage );
+
+        CHECK( drawn == exported.copy( 700, 900, 500, 400 ).convertToFormat( QImage::Format_RGB32 ) );
+
+        // Choosing an object scrolls to it, and clicking on the map chooses an object.
+        QTreeWidgetItem * castle = findItem( view->objectList(), "Wizard castle (69, 63)" );
+        CHECK( castle != nullptr );
+        view->objectList()->setCurrentItem( castle );
+        const QPoint position = image->mapFromScene( QPointF( 69.5 * 32, 64.5 * 32 ) );
+        CHECK( image->viewport()->rect().contains( position ) );
+        capture( window, "map_object" );
+        const auto send = [image, position]( const QEvent::Type type, const Qt::MouseButton button ) {
+            QMouseEvent event( type, position, image->viewport()->mapToGlobal( position ), button, button, Qt::NoModifier );
+            QApplication::sendEvent( image->viewport(), &event );
+        };
+        send( QEvent::MouseButtonPress, Qt::LeftButton );
+        send( QEvent::MouseButtonRelease, Qt::LeftButton );
+        CHECK( view->objectList()->currentItem() != nullptr && view->objectList()->currentItem()->text( 0 ) == "Purple Wizard (69, 64)" );
+
+        // Zooming out has steps of its own.
+        QSlider * slider = browser->findChild<QSlider *>();
+        CHECK( slider->minimum() == -2 );
+        QElapsedTimer time;
+        time.start();
+        slider->setValue( 0 );
+        CHECK( image->zoomFactor() == 0.5 );
+        capture( window, "map_50" );
+        std::cout << "  first time at 50 %: " << time.elapsed() << " ms\n";
+        slider->setValue( -2 );
+        CHECK( image->zoomFactor() == 0.125 );
+        capture( window, "map_12" );
+        slider->setValue( 1 );
+
+        select( window, browser, "Four Horsemen", "map_large" );
+        time.start();
+        constexpr int repeats = 10;
+        for ( int i = 0; i < repeats; ++i ) {
+            image->viewport()->grab();
+        }
+        std::cout << "  drawing the visible part of the largest map: " << time.elapsed() / repeats << " ms\n";
+        time.start();
+        slider->setValue( 0 );
+        capture( window, "map_large_50" );
+        std::cout << "  first time at 50 %: " << time.elapsed() << " ms\n";
+        slider->setValue( 1 );
+    }
+
     void testUnits( MainWindow & window )
     {
         UnitBrowser * browser = window.units();
@@ -268,6 +366,7 @@ int main( int argc, char ** argv )
     CHECK( window.openGameFolder( dir ) );
     testUnits( window );
     testAssets( window );
+    testMaps( window, dir );
     window.findChild<QTabWidget *>()->setCurrentWidget( window.sprites() );
     select( window, window.sprites(), "Units", "group" );
     select( window, window.sprites(), "Sorceress", "race" );

@@ -7,6 +7,7 @@
 class AssetBrowser;
 class ImageBrowser;
 class ImageStore;
+class MapBrowser;
 class QAction;
 class QStackedWidget;
 class QTabWidget;
@@ -43,6 +44,11 @@ public:
         return _mapObjects;
     }
 
+    MapBrowser * maps() const
+    {
+        return _maps;
+    }
+
     ImageBrowser * sprites() const
     {
         return _sprites;
@@ -63,6 +69,7 @@ private:
     AssetBrowser * _spells;
     AssetBrowser * _artifacts;
     AssetBrowser * _mapObjects;
+    MapBrowser * _maps;
     ImageBrowser * _sprites;
     ImageBrowser * _tiles;
     QAction * _export;

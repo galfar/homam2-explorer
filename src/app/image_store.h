@@ -39,6 +39,12 @@ public:
         return _palette;
     }
 
+    // For what is drawn piece by piece. The references that it gives out stay valid as long as the store.
+    h2::SpriteCache & sprites()
+    {
+        return _sprites;
+    }
+
     Frames convert( const std::vector<h2::Image> & images ) const;
 
     // Never null. A file that cannot be loaded gives no frames, see error().
@@ -71,6 +77,9 @@ private:
     QCache<QString, Entry> _cache;
     h2::SpriteCache _sprites;
 };
+
+// Converts an image without transparency. Much faster than the way by RGBA pixels.
+QImage opaqueImage( const h2::Image & image, const h2::Palette & palette );
 
 // The frame that best represents a file: many start with a tiny placeholder. Returns -1 if there is none.
 int representativeFrame( const Frames & frames );

@@ -1,11 +1,14 @@
 add_library(h2export STATIC
   include/h2export/asset_export.h
   include/h2export/image_export.h
+  include/h2export/map_export.h
   include/h2export/unit_export.h
   asset_export.cpp
   file_io.h
   image_export.cpp
   json_writer.h
+  map_export.cpp
+  property_json.h
   unit_export.cpp)
 
 target_include_directories(h2export PUBLIC include)

@@ -20,6 +20,12 @@ add_library(h2app STATIC
   image_view.h
   main_window.cpp
   main_window.h
+  map_browser.cpp
+  map_browser.h
+  map_view.cpp
+  map_view.h
+  property_form.cpp
+  property_form.h
   sound_player.cpp
   sound_player.h
   tree_filter.cpp

@@ -17,7 +17,7 @@ namespace h2
     struct PicturePart
     {
         std::string file;
-        int frame = 0;
+        int frame = 0; // -1 if there are only the images of the animation
 
         // Where the image goes, before its own offset is added.
         int x = 0;

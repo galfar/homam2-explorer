@@ -38,12 +38,18 @@ namespace h2::detail
 {
     void draw( const Image & source, Image & target, const int x, const int y, const bool mirrored, const Pixels pixels )
     {
+        draw( source, target, x, y, mirrored, pixels, { 0, 0, target.width, target.height } );
+    }
+
+    void draw( const Image & source, Image & target, const int x, const int y, const bool mirrored, const Pixels pixels, const Rect & clip )
+    {
         const ShadeTable & shades = shadeTable();
 
-        const int firstX = std::max( 0, -x );
-        const int lastX = std::min( source.width, target.width - x );
-        const int lastY = std::min( source.height, target.height - y );
-        for ( int sourceY = std::max( 0, -y ); sourceY < lastY; ++sourceY ) {
+        const int firstX = std::max( 0, std::max( 0, clip.left ) - x );
+        const int lastX = std::min( source.width, std::min( target.width, clip.right ) - x );
+        const int firstY = std::max( 0, std::max( 0, clip.top ) - y );
+        const int lastY = std::min( source.height, std::min( target.height, clip.bottom ) - y );
+        for ( int sourceY = firstY; sourceY < lastY; ++sourceY ) {
             const size_t sourceRow = static_cast<size_t>( sourceY ) * static_cast<size_t>( source.width );
             const size_t targetRow = static_cast<size_t>( y + sourceY ) * static_cast<size_t>( target.width );
             for ( int column = firstX; column < lastX; ++column ) {
@@ -87,7 +93,9 @@ namespace h2::detail
             result.push_back( &frames[static_cast<size_t>( frame )] );
         };
 
-        add( part.frame );
+        if ( part.frame != -1 ) {
+            add( part.frame );
+        }
         if ( !part.animation.empty() ) {
             add( part.animation[static_cast<size_t>( step ) % part.animation.size()] );
         }

@@ -1,0 +1,73 @@
+#pragma once
+
+#include <filesystem>
+#include <memory>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "h2core/asset.h"
+#include "h2core/game_data.h"
+#include "h2core/image.h"
+
+namespace h2
+{
+    namespace detail
+    {
+        struct MapTiles;
+    }
+
+    // A map file, as listed by mapCatalog().
+    struct MapFile
+    {
+        std::filesystem::path path;
+        std::string id; // made from the file name, for example "4horse-mx2"
+        std::string name; // the title chosen by the author
+        int size = 0; // all maps are squares, this is the length of a side in tiles
+    };
+
+    struct MapGroup
+    {
+        std::string title;
+        std::vector<MapFile> maps;
+    };
+
+    // Something a hero can interact with, including heroes and monsters themselves.
+    struct MapObject
+    {
+        std::string group; // for example "Mines"
+        std::string name; // for example "Gold Mine"
+        int x = 0; // in tiles
+        int y = 0;
+        std::vector<Property> properties; // what the author has set, such as the text of a sign
+    };
+
+    // The state of a map as its author has saved it: random objects are not replaced by real ones.
+    // All texts are UTF-8. Files do not say which character set they use, Windows-1252 is assumed.
+    struct Map
+    {
+        std::string id;
+        std::string name;
+        std::string description;
+        int size = 0;
+        std::vector<Property> properties;
+        std::vector<MapObject> objects; // from top to bottom
+
+        std::shared_ptr<const detail::MapTiles> tiles; // for MapPainter and drawOverview()
+    };
+
+    // The maps in the MAPS folder of the game and those that come with fheroes2. Unreadable files are left out.
+    std::vector<MapGroup> mapCatalog( const GameData & data );
+
+    // Finds a map by ID, file name or title, ignoring case. Returns nullptr if there is none.
+    const MapFile * findMap( const std::vector<MapGroup> & catalog, std::string_view name );
+
+    // Whether the extension is one of a map: .mp2, .mx2, .h2c, .hxc or .fh2m.
+    bool isMapFile( const std::filesystem::path & path );
+
+    // Throws std::runtime_error if the file cannot be read or is damaged.
+    Map loadMap( const std::filesystem::path & path );
+
+    // A small picture like the one in the corner of the game's screen, with one pixel per tile.
+    Image drawOverview( const Map & map );
+}

@@ -14,9 +14,6 @@ namespace h2::detail
         OnlyShadow
     };
 
-    // Draws an image onto another one, cutting off what does not fit.
-    void draw( const Image & source, Image & target, int x, int y, bool mirrored = false, Pixels pixels = Pixels::All );
-
     struct Rect
     {
         int left = 0;
@@ -24,6 +21,12 @@ namespace h2::detail
         int right = 0; // exclusive
         int bottom = 0;
     };
+
+    // Draws an image onto another one, cutting off what does not fit.
+    void draw( const Image & source, Image & target, int x, int y, bool mirrored = false, Pixels pixels = Pixels::All );
+
+    // The same, but only changes the pixels of the target that are inside of 'clip'.
+    void draw( const Image & source, Image & target, int x, int y, bool mirrored, Pixels pixels, const Rect & clip );
 
     // The area that an image covers when it is drawn as this part.
     Rect placement( const PicturePart & part, const Image & image );

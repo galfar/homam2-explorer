@@ -16,6 +16,13 @@ add_dependencies(test_assets test_game_data)
 add_test(NAME assets COMMAND test_assets)
 set_tests_properties(assets PROPERTIES SKIP_RETURN_CODE 77)
 
+add_executable(test_maps test_maps.cpp)
+target_link_libraries(test_maps PRIVATE h2core h2export h2_warnings)
+target_compile_definitions(test_maps PRIVATE MAPS_DIR="${CMAKE_SOURCE_DIR}/external/fheroes2/maps")
+add_dependencies(test_maps test_game_data)
+add_test(NAME maps COMMAND test_maps)
+set_tests_properties(maps PROPERTIES SKIP_RETURN_CODE 77)
+
 add_test(NAME cli_unit COMMAND h2x unit phoenix)
 set_tests_properties(cli_unit PROPERTIES PASS_REGULAR_EXPRESSION "Phoenix \\(sorceress, level 6\\)")
 add_test(NAME cli_unknown_unit COMMAND h2x unit nonsense)

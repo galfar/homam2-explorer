@@ -7,11 +7,9 @@
 #include <stdexcept>
 #include <system_error>
 
-#include <SDL_filesystem.h>
-#include <SDL_stdinc.h>
-
 #include "agg.h"
 #include "bin_info.h"
+#include "files.h"
 #include "game_assets.h"
 #include "h2d.h"
 #include "icn.h"
@@ -76,18 +74,6 @@ namespace
         return result;
     }
 
-    // The original files use upper case names, which matters on case-sensitive file systems.
-    fs::path findChild( const fs::path & dir, const std::string_view name )
-    {
-        std::error_code ec;
-        for ( fs::directory_iterator it( dir, ec ), end; !ec && it != end; it.increment( ec ) ) {
-            if ( h2::detail::equalsIgnoreCase( it->path().filename().string(), name ) ) {
-                return it->path();
-            }
-        }
-        return {};
-    }
-
     int findIcn( const std::string_view file )
     {
         for ( int id = ICN::UNKNOWN + 1; id < ICN::LAST_VALID_FILE_ICN; ++id ) {
@@ -96,18 +82,6 @@ namespace
             }
         }
         throw std::runtime_error( std::string( file ) + ": not an ICN file that fheroes2 knows" );
-    }
-
-    // The folder with the files that come with this program.
-    std::string programDir()
-    {
-        char * path = SDL_GetBasePath();
-        if ( path == nullptr ) {
-            throw std::runtime_error( "Cannot find the folder of this program" );
-        }
-        const std::string dir = fs::u8path( path ).string();
-        SDL_free( path );
-        return dir;
     }
 
     void initEngine( const fs::path & gameDir )
@@ -125,7 +99,7 @@ namespace
 
         // fheroes2 looks for all files in this folder first, then next to its own program. Making the first one ours
         // ensures that it finds our resurrection.h2d, even if another version of fheroes2 is installed in the game folder.
-        const std::string dir = programDir();
+        const std::string dir = h2::detail::programDir().string();
 #if defined( _WIN32 )
         _putenv_s( "FHEROES2_DATA", dir.c_str() );
 #else
@@ -164,13 +138,13 @@ namespace h2
             throw std::runtime_error( gameDir.string() + ": no such folder" );
         }
 
-        const fs::path dataDir = findChild( _gameDir, "data" );
-        const fs::path mainArchive = dataDir.empty() ? fs::path{} : findChild( dataDir, "heroes2.agg" );
+        const fs::path dataDir = detail::findChild( _gameDir, "data" );
+        const fs::path mainArchive = dataDir.empty() ? fs::path{} : detail::findChild( dataDir, "heroes2.agg" );
         if ( mainArchive.empty() ) {
             throw std::runtime_error( _gameDir.string() + ": DATA/HEROES2.AGG not found, this is not a Heroes II folder" );
         }
 
-        if ( const fs::path expansion = findChild( dataDir, "heroes2x.agg" ); !expansion.empty() ) {
+        if ( const fs::path expansion = detail::findChild( dataDir, "heroes2x.agg" ); !expansion.empty() ) {
             _archives.emplace_back( expansion );
         }
         _archives.emplace_back( mainArchive );
@@ -244,6 +218,10 @@ namespace h2
             // This finds damaged files, which fheroes2 does not check for.
             loadImages( name );
             initEngine( _gameDir );
+            if ( icnId == ICN::MINIMON ) {
+                // fheroes2 corrects the colors of the Minotaur King only when it loads these.
+                Assets::getImageCount( ICN::MINI_MONSTER_IMAGE );
+            }
 
             std::vector<Image> result;
             const uint32_t count = Assets::getImageCount( icnId );
