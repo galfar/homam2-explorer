@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=HoMaM2 Explorer
+Comment=Explore the data of Heroes of Might and Magic II
+Exec=h2explorer %f
+Icon=homam2-explorer
+Terminal=false
+Categories=Graphics;Viewer;
+Keywords=heroes;homm2;sprites;maps;fheroes2;

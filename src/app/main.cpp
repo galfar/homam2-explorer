@@ -1,5 +1,6 @@
 #include <QApplication>
 #include <QDir>
+#include <QIcon>
 #include <QSettings>
 
 #include "main_window.h"
@@ -10,6 +11,9 @@ int main( int argc, char ** argv )
     QApplication app( argc, argv );
     QApplication::setOrganizationName( "HoMaM2 Explorer" );
     QApplication::setApplicationName( "HoMaM2 Explorer" );
+    QApplication::setWindowIcon( QIcon( ":/icon.png" ) );
+    // Wayland takes the icon from the desktop file with this name.
+    QApplication::setDesktopFileName( "homam2-explorer" );
 
     QString dir = app.arguments().value( 1 );
     if ( dir.isEmpty() ) {

@@ -1,6 +1,6 @@
 # HoMaM2 Explorer: feasibility and architecture
 
-Status: all milestones up to 5 are done. The findings below are from 2026-12-25 and refer to fheroes2 `master` at `89bd46b`.
+Status: all milestones are done. The findings below are from 2026-12-25 and refer to fheroes2 `master` at `89bd46b`.
 The submodule is pinned to release 1.1.18.
 
 ## Verdict
@@ -267,15 +267,17 @@ Sounds are played with SDL, which is linked anyway, so Qt Multimedia is not need
 
 Milestone 0 carries the remaining platform risk. Milestone 1 needs real game data and is already a useful tool.
 
-Notes on the AppImage:
+Notes on the AppImage, which `packaging/linux/build-appimage.sh` makes with `linuxdeploy` and its Qt plugin:
 
-- It does not include glibc, so the system it is built on is the oldest one it runs on. Build it in an `ubuntu:22.04` container.
-- Qt is included, so it can be newer than the 6.2 of Ubuntu 22.04, if that Qt build itself runs with glibc 2.35.
-- `linuxdeploy` with its Qt plugin can collect the libraries. It needs a `.desktop` file and an icon, which do not exist yet.
-  The Wayland plugin of Qt has to be added explicitly.
-- The `files` folder must be next to the program, in `usr/bin`.
-- MIDI needs a sound font. Including a small one with a free license would make the original music play everywhere.
-- An AppImage starts one program. `h2x` stays in the ZIP file, or a start script chooses between the two.
+- It does not include glibc and libstdc++, so the system it is built on is the oldest one it runs on. CI uses an
+  `ubuntu:22.04` container.
+- It has the same programs as the ZIP file, built with Qt 6.2, but includes Qt 6.8. Newer Qt 6 versions stay compatible, and
+  CI runs the test of the app with this one too.
+- The Wayland plugins of Qt are added explicitly.
+- `libjack` is added too. `linuxdeploy` leaves it out because most systems have it, but FluidSynth does not load without it.
+- MIDI uses the included sound font TimGM6mb, unless `SDL_SOUNDFONTS` is set.
+- With `h2x` as the first argument it starts the command line program.
+- All tools have fixed versions and checksums. When updating them, also update the checksums.
 
 ## Risks
 
@@ -292,4 +294,5 @@ Notes on the AppImage:
 - fheroes2 is GPL v2 *or later*, so it combines with this repository's GPL v3. The result must stay GPL.
 - Qt is compatible: its open source modules are LGPL v3 or GPL v3, and this project is GPL v3 either way.
 - fheroes2's own artwork is CC BY-SA 4.0 and needs attribution if redistributed.
+- The sound font in the AppImage, TimGM6mb, is GPL v2. It is a separate data file next to the programs.
 - Original game assets are copyrighted. Never commit or ship them. Users point the application at their own copy.

@@ -39,8 +39,9 @@ jobs:
         run: |
           apt-get update
           apt-get install -y build-essential ca-certificates curl git ninja-build pkg-config python3-pip \
-            libsdl2-dev libsdl2-mixer-dev zlib1g-dev qt6-base-dev
-          pip3 install "cmake==3.31.*"
+            libsdl2-dev libsdl2-mixer-dev zlib1g-dev qt6-base-dev \
+            file libxcb-cursor0 timgm6mb-soundfont
+          pip3 install "cmake==3.31.*" "aqtinstall==3.3.*"
 
       - uses: actions/checkout@v7
         with:
@@ -116,6 +117,22 @@ jobs:
           cmake -E tar xf "../$PACKAGE"
           "./${PACKAGE%.zip}/h2x" unit phoenix
 
+      # The same programs as in the ZIP, but with a newer Qt than Ubuntu 22.04 has.
+      - name: Make the AppImage (Linux)
+        if: runner.os == 'Linux'
+        env:
+          QT_VERSION: 6.8.3
+        run: |
+          aqt install-qt linux desktop $QT_VERSION linux_gcc_64 --archives qtbase qtwayland qtsvg icu --outputdir "$PWD/build/qt"
+          qt="$PWD/build/qt/$QT_VERSION/gcc_64"
+          LD_LIBRARY_PATH="$qt/lib" HOMM2_DIR="$PWD/demo" ctest --test-dir build/ci -R '^app$' --no-tests=error --output-on-failure
+          QMAKE="$qt/bin/qmake" bash packaging/linux/build-appimage.sh build/ci
+          # Containers cannot mount it, so it has to unpack itself.
+          export APPIMAGE_EXTRACT_AND_RUN=1 SDL_AUDIODRIVER=dummy QT_QPA_PLATFORM=offscreen HOMM2_DIR="$PWD/demo"
+          build/ci/homam2-explorer-linux-x64.AppImage h2x unit phoenix
+          # The GUI must still be running when the time is over, which "timeout" reports as 124.
+          timeout 10 build/ci/homam2-explorer-linux-x64.AppImage || [ $? = 124 ]
+
       # The file is already a ZIP. Zipping it again would be a nuisance, and zipping the folder here would make
       # the Linux programs lose their permission to run.
       - name: Upload the package
@@ -123,5 +140,13 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           path: build/ci/${{ matrix.package }}
+          archive: false
+          if-no-files-found: error
+
+      - name: Upload the AppImage
+        if: runner.os == 'Linux'
+        uses: actions/upload-artifact@v7
+        with:
+          path: build/ci/homam2-explorer-linux-x64.AppImage
           archive: false
           if-no-files-found: error

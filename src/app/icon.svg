@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <defs>
+    <linearGradient id="field" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2f6b3c"/>
+      <stop offset="1" stop-color="#17402a"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffe08a"/>
+      <stop offset="1" stop-color="#b9771b"/>
+    </linearGradient>
+  </defs>
+  <!-- A shield with the hexagons of a battlefield, under a magnifying glass. -->
+  <path d="M128 10 L232 40 V122 C232 184 188 226 128 248 C68 226 24 184 24 122 V40 Z" fill="url(#field)" stroke="url(#gold)" stroke-width="12" stroke-linejoin="round"/>
+  <g fill="none" stroke="#7fc08a" stroke-opacity="0.55" stroke-width="4" stroke-linejoin="round">
+    <path d="M70 48 L96 63 V93 L70 108 L44 93 V63 Z"/>
+    <path d="M174 48 L200 63 V93 L174 108 L148 93 V63 Z"/>
+    <path d="M70 138 L96 153 V183 L70 198 L55 189 L44 160 V153 Z"/>
+  </g>
+  <path d="M154 152 L204 202" stroke="#4a2a12" stroke-width="30" stroke-linecap="round"/>
+  <path d="M154 152 L204 202" stroke="#8a5426" stroke-width="20" stroke-linecap="round"/>
+  <circle cx="112" cy="108" r="58" fill="#dff3ff" fill-opacity="0.92" stroke="url(#gold)" stroke-width="14"/>
+  <path d="M112 70 L145 89 V127 L112 146 L79 127 V89 Z" fill="#c8372d" stroke="#6d1512" stroke-width="6" stroke-linejoin="round"/>
+</svg>

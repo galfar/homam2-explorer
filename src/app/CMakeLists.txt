@@ -50,6 +50,7 @@ target_link_libraries(h2app PUBLIC h2core h2export Qt6::Widgets PRIVATE SDL2::SD
 
 add_executable(h2explorer WIN32 MACOSX_BUNDLE main.cpp)
 target_link_libraries(h2explorer PRIVATE h2app h2_warnings)
+qt_add_resources(h2explorer icon PREFIX "/" FILES icon.png)
 
 # Copies the Qt DLLs and plugins next to a program so that it starts without Qt in PATH.
 function(h2_deploy_qt target)
