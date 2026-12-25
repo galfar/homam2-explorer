@@ -11,6 +11,7 @@
 
 #include "h2core/game_data.h"
 #include "h2core/unit.h"
+#include "h2export/image_export.h"
 
 namespace
 {
@@ -20,8 +21,11 @@ Usage:
   h2x units [RACE]           List units, optionally of one race
   h2x unit NAME [--data DIR] Show one unit, with its animations if game data is available
   h2x files [--data DIR]     List the files in the game archives
+  h2x export FILE [--data DIR] [--out DIR]
+                             Save the images of an ICN, TIL or BMP file as PNG,
+                             in a new folder inside the --out folder (default: current)
 
-DIR is the game folder, the one that contains DATA.
+The --data folder is the game folder, the one that contains DATA.
 The HOMM2_DIR environment variable is used if --data is not given.
 )";
 
@@ -121,13 +125,24 @@ The HOMM2_DIR environment variable is used if --data is not given.
         }
     }
 
-    void listFiles( const std::string & gameDir )
+    h2::GameData openGameData( const std::string & gameDir )
     {
         if ( gameDir.empty() ) {
             throw UsageError( "The game folder is needed: use --data DIR or set HOMM2_DIR" );
         }
+        return h2::GameData( gameDir );
+    }
 
-        const h2::GameData data( gameDir );
+    void exportFile( const std::string & file, const std::string & gameDir, const std::string & outDir )
+    {
+        const h2::GameData data = openGameData( gameDir );
+        const size_t count = h2::exportImages( data, data.palette(), file, outDir );
+        std::cout << "Saved " << count << " images to " << ( std::filesystem::path( outDir ) / std::filesystem::path( file ).stem() ).string() << '\n';
+    }
+
+    void listFiles( const std::string & gameDir )
+    {
+        const h2::GameData data = openGameData( gameDir );
         for ( const h2::AggArchive & archive : data.archives() ) {
             std::cout << archive.path().filename().string() << ": " << archive.entries().size() << " files\n";
             for ( const h2::ArchiveEntry & entry : archive.entries() ) {
@@ -139,14 +154,16 @@ The HOMM2_DIR environment variable is used if --data is not given.
     void run( const std::vector<std::string> & args )
     {
         std::string gameDir = gameDirFromEnvironment();
+        std::string outDir = ".";
         std::vector<std::string> positional;
 
         for ( size_t i = 0; i < args.size(); ++i ) {
-            if ( args[i] == "--data" ) {
-                if ( ++i == args.size() ) {
-                    throw UsageError( "--data needs a folder" );
+            if ( args[i] == "--data" || args[i] == "--out" ) {
+                if ( i + 1 == args.size() ) {
+                    throw UsageError( args[i] + " needs a folder" );
                 }
-                gameDir = args[i];
+                ( args[i] == "--data" ? gameDir : outDir ) = args[i + 1];
+                ++i;
             }
             else if ( args[i].size() > 1 && args[i].front() == '-' && args[i] != "--help" ) {
                 throw UsageError( "Unknown option " + args[i] );
@@ -169,6 +186,9 @@ The HOMM2_DIR environment variable is used if --data is not given.
         }
         else if ( command == "files" && positional.size() == 1 ) {
             listFiles( gameDir );
+        }
+        else if ( command == "export" && positional.size() == 2 ) {
+            exportFile( positional[1], gameDir, outDir );
         }
         else {
             throw UsageError( command.empty() ? "No command given" : "Wrong command or arguments" );

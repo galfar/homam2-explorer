@@ -23,16 +23,17 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y ninja-build libsdl2-dev libsdl2-mixer-dev zlib1g-dev
+          sudo apt-get install -y ninja-build libsdl2-dev libsdl2-mixer-dev zlib1g-dev qt6-base-dev
 
       - name: Install dependencies (macOS)
         if: runner.os == 'macOS'
-        run: brew install ninja sdl2 sdl2_mixer
+        run: brew install ninja sdl2 sdl2_mixer qtbase
 
       - name: Configure (Linux, macOS)
         if: runner.os != 'Windows'
-        run: cmake --preset unix -B build/ci
+        run: cmake --preset unix -B build/ci -DH2_BUILD_GUI=ON
 
+      # Without the GUI, because the runner has no Qt.
       # The runner may not have Visual Studio 2026, so the "windows" preset is not used here.
       - name: Configure (Windows)
         if: runner.os == 'Windows'

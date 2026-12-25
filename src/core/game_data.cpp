@@ -1,5 +1,6 @@
 #include "h2core/game_data.h"
 
+#include <algorithm>
 #include <array>
 #include <cstdlib>
 #include <memory>
@@ -8,6 +9,7 @@
 
 #include "agg.h"
 #include "bin_info.h"
+#include "image_decoder.h"
 #include "text.h"
 
 namespace
@@ -125,8 +127,6 @@ namespace h2
             _archives.emplace_back( expansion );
         }
         _archives.emplace_back( mainArchive );
-
-        initEngine( _gameDir );
     }
 
     std::vector<uint8_t> GameData::readFile( const std::string_view name ) const
@@ -151,6 +151,8 @@ namespace h2
             }
         }
 
+        initEngine( _gameDir );
+
         const Bin_Info::MonsterAnimInfo info = Bin_Info::GetMonsterInfo( static_cast<uint32_t>( unit.engineId ) );
         if ( !info.isValid() ) {
             throw std::runtime_error( unit.animationFile + ": missing or damaged" );
@@ -167,6 +169,38 @@ namespace h2
             }
         }
         return result;
+    }
+
+    std::vector<Image> GameData::loadImages( const std::string_view name ) const
+    {
+        const std::string extension = detail::toLower( name.substr( std::min( name.rfind( '.' ), name.size() ) ) );
+        const std::vector<uint8_t> bytes = readFile( name );
+
+        try {
+            if ( extension == ".icn" ) {
+                return detail::decodeIcn( bytes );
+            }
+            if ( extension == ".til" ) {
+                return detail::decodeTil( bytes );
+            }
+            if ( extension == ".bmp" ) {
+                return detail::decodeBmp( bytes );
+            }
+        }
+        catch ( const std::runtime_error & error ) {
+            throw std::runtime_error( std::string( name ) + ": " + error.what() );
+        }
+        throw std::runtime_error( std::string( name ) + ": not an image file" );
+    }
+
+    Palette GameData::palette() const
+    {
+        try {
+            return detail::decodePalette( readFile( "KB.PAL" ) );
+        }
+        catch ( const std::runtime_error & error ) {
+            throw std::runtime_error( std::string( "Cannot load the palette KB.PAL: " ) + error.what() );
+        }
     }
 
     uint32_t GameData::spriteFrameCount( const std::string_view icnName ) const

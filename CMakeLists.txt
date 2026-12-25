@@ -22,7 +22,22 @@ target_compile_options(h2_warnings INTERFACE
 target_compile_definitions(h2_warnings INTERFACE $<$<CXX_COMPILER_ID:MSVC>:_CRT_SECURE_NO_WARNINGS>)
 
 add_subdirectory(src/core)
+add_subdirectory(src/export)
 add_subdirectory(src/cli)
+
+# The GUI needs Qt 6. AUTO builds it if Qt is found, ON makes Qt mandatory.
+set(H2_BUILD_GUI AUTO CACHE STRING "Build the Qt GUI: AUTO, ON or OFF")
+set_property(CACHE H2_BUILD_GUI PROPERTY STRINGS AUTO ON OFF)
+if(H2_BUILD_GUI STREQUAL "AUTO")
+  find_package(Qt6 COMPONENTS Widgets QUIET)
+elseif(H2_BUILD_GUI)
+  find_package(Qt6 REQUIRED COMPONENTS Widgets)
+endif()
+if(H2_BUILD_GUI AND Qt6Widgets_FOUND)
+  add_subdirectory(src/app)
+elseif(H2_BUILD_GUI)
+  message(STATUS "Qt 6 not found, the GUI will not be built. Set CMAKE_PREFIX_PATH to the Qt folder to build it.")
+endif()
 
 include(CTest)
 if(BUILD_TESTING)

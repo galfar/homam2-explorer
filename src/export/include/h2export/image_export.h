@@ -1,0 +1,18 @@
+#pragma once
+
+#include <cstddef>
+#include <filesystem>
+#include <string>
+
+#include "h2core/game_data.h"
+#include "h2core/image.h"
+
+namespace h2
+{
+    // Overwrites an existing file. Throws std::runtime_error if the image is empty or cannot be written.
+    void writePng( const std::filesystem::path & path, const RgbaImage & image );
+
+    // Writes every image of an ICN, TIL or BMP file as DIR/NAME/000.png, 001.png and so on.
+    // Empty images are left out, but keep their number. Returns the number of files written.
+    size_t exportImages( const GameData & data, const Palette & palette, const std::string & file, const std::filesystem::path & dir );
+}

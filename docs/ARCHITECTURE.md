@@ -1,6 +1,6 @@
 # HoMaM2 Explorer: feasibility and architecture
 
-Status: milestone 0 in progress. The findings below are from 2026-12-25 and refer to fheroes2 `master` at `89bd46b`.
+Status: milestone 0 is done except for a macOS build, milestone 1 is done for original sprites. The findings below are from 2026-12-25 and refer to fheroes2 `master` at `89bd46b`.
 The submodule is pinned to release 1.1.18.
 
 ## Verdict
@@ -31,7 +31,9 @@ Built with MSVC 14.51 on Windows, outside this repository.
 Milestone 0 added a check of all 66 units against the GOG release: every animation frame exists in the original
 sprite file, and every sound file is present.
 
-**Not tested yet:** decoding original sprites, `.mp2` maps, macOS builds, Qt.
+Milestone 1 added a check that all 986 image files (15,654 images) of the GOG release decode.
+
+**Not tested yet:** `.mp2` maps, macOS builds.
 Linux was tested on Ubuntu 22.04 (GCC 11, SDL2 2.0.20, SDL2_mixer 2.0.4), including the game data check.
 
 ## What fheroes2 gives us
@@ -132,8 +134,9 @@ tests/
    `system.h`, `color.h`, `thread.h`) in 20+ include folders, which must not leak into Qt code.
 2. **All fheroes2 calls run on one worker thread.** Its caches, `Settings` and `World` are unsynchronised globals.
    Callers receive immutable copies.
-3. **One game folder per process.** fheroes2 caches its search paths on first use and does not reset its archive
-   index. Changing the folder restarts the application. Set `FHEROES2_DATA` before the first call.
+3. **One game folder per process for the fheroes2 variant.** fheroes2 caches its search paths on first use and does
+   not reset its archive index. Its data code is therefore only started when that variant is asked for. Original
+   data does not have this limit, so the GUI can switch folders.
 4. **Never call `Game::Init`** or create a display.
 
 ### Original and fheroes2 sprites
@@ -149,11 +152,14 @@ that fheroes2 adds to the sprites, so **its animations and the original sprites 
 
 Sprites have a palette index and a *transform* value per pixel: 0 draws, 1 is transparent, higher values recolour
 what lies underneath (mostly shadows). `h2core` keeps both layers. Conversion to RGBA happens at display or export,
-with shadows approximated as semi-transparent black. Keeping indices also allows palette cycling (water, lava).
+with shadows approximated as semi-transparent black. The opacity is measured from fheroes2's shading tables. Keeping indices also allows palette cycling (water, lava).
 
 ### Asset model
 
-Each tab is one provider, so adding an asset type does not touch the shell:
+Implemented so far: the Sprites and Tiles tabs, which share one widget (`ImageBrowser`) and differ only in their catalog.
+The game has no grouping of its own, so `h2core/catalog.h` derives one from file names.
+
+Once there are tabs with other content, each tab becomes one provider, so that adding an asset type does not touch the shell:
 
 ```cpp
 struct AssetNode { AssetId id; std::string title; std::vector<AssetNode> children; };
@@ -170,7 +176,7 @@ public:
 ```
 
 In the GUI, a leaf opens the viewer for its data type. A non-leaf node opens one shared gallery: a virtualised
-`QListView` over all descendants, with thumbnails loaded on demand. Types without a useful picture, such as
+`QListView` over its direct children, with thumbnails loaded on demand. Types without a useful picture, such as
 sounds, use a table instead.
 
 ### Unit export
@@ -215,7 +221,7 @@ Milestone 0 carries the remaining platform risk. Milestone 1 needs real game dat
 | Linux or macOS build trouble | CI on all three from milestone 0. fheroes2 itself supports all of them |
 | An upstream refactor breaks the adapter | Pinned release, one adapter library, tests that run on every bump |
 | MP2 loading depends on more game state than expected | Scheduled last. FH2M does not have this dependency |
-| Assertions in upstream on unusual files | Validate headers in `h2core`, report bad files rather than abort |
+| Upstream decoders trust their input | `h2core` validates every file before decoding, and reports bad ones |
 | No game data in CI | Use `resurrection.h2d`, the bundled maps and small synthetic files. Test original assets locally |
 
 ## Licensing

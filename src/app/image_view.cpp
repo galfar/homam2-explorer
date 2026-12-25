@@ -1,0 +1,67 @@
+#include "image_view.h"
+
+#include <algorithm>
+
+#include <QGraphicsPixmapItem>
+#include <QGraphicsScene>
+#include <QPainter>
+#include <QPixmap>
+#include <QWheelEvent>
+
+namespace
+{
+    QBrush checkerboard()
+    {
+        constexpr int square = 8;
+        QPixmap tile( 2 * square, 2 * square );
+        tile.fill( QColor( 150, 150, 150 ) );
+        QPainter painter( &tile );
+        painter.fillRect( 0, 0, square, square, QColor( 130, 130, 130 ) );
+        painter.fillRect( square, square, square, square, QColor( 130, 130, 130 ) );
+        return QBrush( tile );
+    }
+}
+
+ImageView::ImageView( QWidget * parent )
+    : QGraphicsView( parent )
+{
+    setScene( new QGraphicsScene( this ) );
+    _item = scene()->addPixmap( {} );
+    setDragMode( QGraphicsView::ScrollHandDrag );
+    setTransformationAnchor( QGraphicsView::AnchorUnderMouse );
+    viewport()->setAutoFillBackground( true );
+
+    // Painted by the viewport rather than the scene, so that the squares do not grow with the zoom.
+    QPalette colors = viewport()->palette();
+    colors.setBrush( QPalette::Base, checkerboard() );
+    viewport()->setPalette( colors );
+}
+
+void ImageView::setImage( const QImage & image )
+{
+    _item->setPixmap( QPixmap::fromImage( image ) );
+    setSceneRect( _item->boundingRect() );
+}
+
+void ImageView::setZoom( const int zoom )
+{
+    const int limited = std::clamp( zoom, 1, 16 );
+    if ( limited == _zoom ) {
+        return;
+    }
+    _zoom = limited;
+    setTransform( QTransform::fromScale( _zoom, _zoom ) );
+    emit zoomChanged( _zoom );
+}
+
+void ImageView::wheelEvent( QWheelEvent * event )
+{
+    if ( !event->modifiers().testFlag( Qt::ControlModifier ) ) {
+        QGraphicsView::wheelEvent( event );
+        return;
+    }
+    if ( const int delta = event->angleDelta().y(); delta != 0 ) {
+        setZoom( _zoom + ( delta > 0 ? 1 : -1 ) );
+    }
+    event->accept();
+}

@@ -1,0 +1,32 @@
+#include <QApplication>
+#include <QDir>
+#include <QSettings>
+
+#include "main_window.h"
+
+// The game folder can be given as an argument or in HOMM2_DIR. Otherwise the last one used is opened.
+int main( int argc, char ** argv )
+{
+    QApplication app( argc, argv );
+    QApplication::setOrganizationName( "HoMaM2 Explorer" );
+    QApplication::setApplicationName( "HoMaM2 Explorer" );
+
+    QString dir = app.arguments().value( 1 );
+    if ( dir.isEmpty() ) {
+        dir = qEnvironmentVariable( "HOMM2_DIR" );
+    }
+    if ( dir.isEmpty() ) {
+        dir = QSettings().value( "gameFolder" ).toString();
+        // The remembered folder may be gone, for example on a disconnected drive.
+        if ( !QDir( dir ).exists() ) {
+            dir.clear();
+        }
+    }
+
+    MainWindow window;
+    window.show();
+    if ( !dir.isEmpty() ) {
+        window.openGameFolder( dir );
+    }
+    return QApplication::exec();
+}

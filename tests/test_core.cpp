@@ -11,7 +11,9 @@
 #include "check.h"
 #include "h2core/agg_archive.h"
 #include "h2core/game_data.h"
+#include "h2core/image.h"
 #include "h2core/unit.h"
+#include "h2export/image_export.h"
 
 namespace
 {
@@ -92,6 +94,33 @@ namespace
         CHECK_THROWS( h2::AggArchive( writeFile( dir / "size.agg", tinyArchive( 2 * 'A', 1000 ) ) ) );
         CHECK_THROWS( h2::AggArchive( writeFile( dir / "count.agg", { 0xFF, 0xFF, 0, 0 } ) ) );
     }
+
+    void testImages( const fs::path & dir )
+    {
+        h2::Palette palette;
+        palette.colors[7] = { 10, 20, 30, 255 };
+        palette.shades[1] = { 0, 0, 0, 0 };
+        palette.shades[3] = { 0, 0, 0, 99 };
+
+        h2::Image image;
+        image.width = 3;
+        image.height = 1;
+        image.pixels = { 7, 7, 7 };
+        image.transform = { 0, 1, 3 };
+
+        const h2::RgbaImage rgba = h2::toRgba( image, palette );
+        CHECK( ( rgba.pixels == std::vector<uint8_t>{ 10, 20, 30, 255, 0, 0, 0, 0, 0, 0, 0, 99 } ) );
+
+        h2::writePng( dir / "image.png", rgba );
+        std::ifstream file( dir / "image.png", std::ios::binary );
+        std::vector<char> start( 24 );
+        file.read( start.data(), 24 );
+        CHECK( std::string( start.data() + 1, 3 ) == "PNG" );
+        CHECK( start[19] == 3 && start[23] == 1 );
+
+        CHECK_THROWS( h2::writePng( dir / "empty.png", h2::RgbaImage{} ) );
+        CHECK_THROWS( h2::writePng( dir / "missing" / "image.png", rgba ) );
+    }
 }
 
 int main()
@@ -101,6 +130,7 @@ int main()
 
     testUnits();
     testArchive( dir );
+    testImages( dir );
 
     // A folder without game data, and one that does not exist.
     CHECK_THROWS( h2::GameData{ dir } );

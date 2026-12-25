@@ -1,0 +1,43 @@
+#pragma once
+
+#include <memory>
+
+#include <QMainWindow>
+
+class ImageBrowser;
+class ImageStore;
+class QAction;
+class QStackedWidget;
+class QTabWidget;
+
+class MainWindow : public QMainWindow
+{
+    Q_OBJECT
+
+public:
+    explicit MainWindow( QWidget * parent = nullptr );
+    ~MainWindow() override;
+
+    // Shows an error message and returns false if the folder has no usable game data.
+    bool openGameFolder( const QString & dir );
+
+    ImageBrowser * sprites() const
+    {
+        return _sprites;
+    }
+
+    ImageBrowser * tiles() const
+    {
+        return _tiles;
+    }
+
+private:
+    void chooseGameFolder();
+
+    std::unique_ptr<ImageStore> _store;
+    QStackedWidget * _pages;
+    QTabWidget * _tabs;
+    ImageBrowser * _sprites;
+    ImageBrowser * _tiles;
+    QAction * _export;
+};

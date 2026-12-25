@@ -5,10 +5,53 @@
 #include <filesystem>
 #include <iostream>
 #include <string>
+#include <vector>
 
 #include "check.h"
+#include "h2core/catalog.h"
 #include "h2core/game_data.h"
 #include "h2core/unit.h"
+
+namespace
+{
+    void collect( const h2::ImageGroup & group, std::vector<h2::ImageFile> & files )
+    {
+        files.insert( files.end(), group.files.begin(), group.files.end() );
+        for ( const h2::ImageGroup & child : group.groups ) {
+            collect( child, files );
+        }
+    }
+
+    void testAllImages( const h2::GameData & data )
+    {
+        std::vector<h2::ImageFile> files;
+        collect( h2::spriteCatalog( data ), files );
+        collect( h2::tileCatalog( data ), files );
+
+        size_t imageCount = 0;
+        for ( const h2::ImageFile & file : files ) {
+            for ( const h2::Image & image : data.loadImages( file.file ) ) {
+                const size_t size = static_cast<size_t>( image.width ) * static_cast<size_t>( image.height );
+                CHECK( image.pixels.size() == size );
+                CHECK( image.transform.empty() || image.transform.size() == size );
+                ++imageCount;
+            }
+            if ( file.file == "MONH0028.ICN" ) {
+                CHECK( file.title == "Phoenix" );
+            }
+        }
+        std::cout << files.size() << " image files with " << imageCount << " images\n";
+
+        const h2::Palette palette = data.palette();
+        std::cout << "Shade opacity:";
+        for ( const h2::Color & shade : palette.shades ) {
+            std::cout << ' ' << ( shade.r == 0 ? '-' : '+' ) << static_cast<int>( shade.a );
+        }
+        std::cout << '\n';
+        // Shadows get weaker from 2 to 5.
+        CHECK( palette.shades[2].a > palette.shades[5].a && palette.shades[5].a > 0 );
+    }
+}
 
 int main()
 {
@@ -49,9 +92,7 @@ int main()
             }
         }
 
-        // Opening the same folder again is fine, another one is not.
-        const h2::GameData again( dir );
-        CHECK( again.archives().size() == data.archives().size() );
+        testAllImages( data );
     }
     catch ( const std::exception & error ) {
         std::cerr << error.what() << '\n';

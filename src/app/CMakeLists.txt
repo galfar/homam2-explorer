@@ -1,0 +1,33 @@
+set(CMAKE_AUTOMOC ON)
+
+# A library, so that tests can use the widgets too.
+add_library(h2app STATIC
+  gallery.cpp
+  gallery.h
+  image_browser.cpp
+  image_browser.h
+  image_store.cpp
+  image_store.h
+  image_view.cpp
+  image_view.h
+  main_window.cpp
+  main_window.h)
+
+target_include_directories(h2app PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(h2app PUBLIC h2core h2export Qt6::Widgets PRIVATE h2_warnings)
+
+add_executable(h2explorer WIN32 MACOSX_BUNDLE main.cpp)
+target_link_libraries(h2explorer PRIVATE h2app h2_warnings)
+
+# Copies the Qt DLLs and plugins next to a program so that it starts without Qt in PATH.
+function(h2_deploy_qt target)
+  if(WIN32)
+    get_target_property(qmake Qt6::qmake IMPORTED_LOCATION)
+    get_filename_component(qt_bin ${qmake} DIRECTORY)
+    add_custom_command(TARGET ${target} POST_BUILD
+      COMMAND ${qt_bin}/windeployqt.exe --verbose 0 --no-translations --no-compiler-runtime --no-system-d3d-compiler --no-opengl-sw $<TARGET_FILE:${target}>
+      VERBATIM)
+  endif()
+endfunction()
+
+h2_deploy_qt(h2explorer)
