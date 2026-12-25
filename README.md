@@ -23,7 +23,8 @@ cmake --build --preset windows
 ctest --preset windows
 ```
 
-**Linux and macOS**, with CMake 3.25+, Ninja, SDL2, SDL2_mixer and zlib from the package manager:
+**Linux and macOS**, with CMake 3.25+, Ninja, SDL2, SDL2_mixer and zlib from the package manager.
+On Ubuntu: `sudo apt install ninja-build libsdl2-dev libsdl2-mixer-dev zlib1g-dev`.
 
 ```
 cmake --preset unix

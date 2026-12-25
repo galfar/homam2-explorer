@@ -31,7 +31,8 @@ Built with MSVC 14.51 on Windows, outside this repository.
 Milestone 0 added a check of all 66 units against the GOG release: every animation frame exists in the original
 sprite file, and every sound file is present.
 
-**Not tested yet:** decoding original sprites, `.mp2` maps, Linux and macOS builds, Qt.
+**Not tested yet:** decoding original sprites, `.mp2` maps, macOS builds, Qt.
+Linux was tested on Ubuntu 22.04 (GCC 11, SDL2 2.0.20, SDL2_mixer 2.0.4), including the game data check.
 
 ## What fheroes2 gives us
 

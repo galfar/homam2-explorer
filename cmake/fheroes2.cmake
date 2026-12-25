@@ -10,8 +10,18 @@ if(NOT EXISTS ${FHEROES2_SRC}/engine/agg_file.h)
   message(FATAL_ERROR "The fheroes2 submodule is missing. Run: git submodule update --init")
 endif()
 
-find_package(SDL2 CONFIG REQUIRED)
-find_package(SDL2_mixer CONFIG REQUIRED)
+# Older distributions (such as Ubuntu 22.04) ship SDL2_mixer without CMake files, only with pkg-config ones.
+function(h2_find_sdl_library name pkgconfig_name)
+  find_package(${name} CONFIG QUIET)
+  if(NOT TARGET ${name}::${name})
+    find_package(PkgConfig REQUIRED)
+    pkg_check_modules(${name} REQUIRED IMPORTED_TARGET GLOBAL ${pkgconfig_name})
+    add_library(${name}::${name} ALIAS PkgConfig::${name})
+  endif()
+endfunction()
+
+h2_find_sdl_library(SDL2 sdl2)
+h2_find_sdl_library(SDL2_mixer SDL2_mixer)
 find_package(ZLIB REQUIRED)
 find_package(Threads REQUIRED)
 
