@@ -7,9 +7,17 @@
 #include <stdexcept>
 #include <system_error>
 
+#include <SDL_filesystem.h>
+#include <SDL_stdinc.h>
+
 #include "agg.h"
 #include "bin_info.h"
+#include "game_assets.h"
+#include "h2d.h"
+#include "image.h"
 #include "image_decoder.h"
+#include "monster_info.h"
+#include "settings.h"
 #include "text.h"
 
 namespace
@@ -29,6 +37,8 @@ namespace
     h2::UnitAnimations parseAnimations( const std::vector<uint8_t> & bytes )
     {
         constexpr size_t fileSize = 821;
+        constexpr size_t shiftsOffset = 5;
+        constexpr size_t shiftedAnimations = 7; // the first ones, which are all about movement
         constexpr size_t speedsOffset = 162;
         constexpr size_t frameCountsOffset = 243;
         constexpr size_t framesOffset = 277;
@@ -56,7 +66,11 @@ namespace
             }
             if ( count > 0 ) {
                 const auto begin = bytes.begin() + static_cast<std::ptrdiff_t>( framesOffset + i * maxFrames );
-                result.animations.push_back( { animationNames[i], { begin, begin + static_cast<std::ptrdiff_t>( count ) } } );
+                h2::Animation animation{ animationNames[i], { begin, begin + static_cast<std::ptrdiff_t>( count ) }, {} };
+                for ( size_t frame = 0; i < shiftedAnimations && frame < count; ++frame ) {
+                    animation.shiftX.push_back( static_cast<int8_t>( bytes[shiftsOffset + i * maxFrames + frame] ) );
+                }
+                result.animations.push_back( std::move( animation ) );
             }
         }
         return result;
@@ -74,6 +88,18 @@ namespace
         return {};
     }
 
+    // The folder with the files that come with this program.
+    std::string programDir()
+    {
+        char * path = SDL_GetBasePath();
+        if ( path == nullptr ) {
+            throw std::runtime_error( "Cannot find the folder of this program" );
+        }
+        const std::string dir = fs::u8path( path ).string();
+        SDL_free( path );
+        return dir;
+    }
+
     void initEngine( const fs::path & gameDir )
     {
         // fheroes2 caches its search folders and never resets its archives.
@@ -87,19 +113,30 @@ namespace
             return;
         }
 
-        const std::string dir = gameDir.string();
+        // fheroes2 looks for all files in this folder first, then next to its own program. Making the first one ours
+        // ensures that it finds our resurrection.h2d, even if another version of fheroes2 is installed in the game folder.
+        const std::string dir = programDir();
 #if defined( _WIN32 )
         _putenv_s( "FHEROES2_DATA", dir.c_str() );
 #else
         setenv( "FHEROES2_DATA", dir.c_str(), 1 );
 #endif
 
-        auto created = std::make_unique<AGG::AGGInitializer>();
+        Settings::Get().SetProgramPath( ( gameDir / "h2explorer" ).string().c_str() );
+
+        std::unique_ptr<AGG::AGGInitializer> created;
+        try {
+            created = std::make_unique<AGG::AGGInitializer>();
+            const fheroes2::h2d::H2DInitializer ownAssets;
+        }
+        catch ( const std::logic_error & error ) {
+            throw std::runtime_error( std::string( "Cannot start fheroes2: " ) + error.what() );
+        }
 
         // fheroes2 also searches its own install locations, so make sure it picked our folder.
         std::error_code ec;
         if ( !fs::equivalent( fs::path( created->getOriginalAGGFilePath() ).parent_path().parent_path(), gameDir, ec ) ) {
-            throw std::runtime_error( "fheroes2 opened " + created->getOriginalAGGFilePath() + " instead of the data in " + dir );
+            throw std::runtime_error( "fheroes2 opened " + created->getOriginalAGGFilePath() + " instead of the data in " + gameDir.string() );
         }
 
         initializer = std::move( created );
@@ -165,10 +202,41 @@ namespace h2
 
         for ( size_t i = 0; i < info.animationFrames.size() && i < animationNames.size(); ++i ) {
             if ( !info.animationFrames[i].empty() ) {
-                result.animations.push_back( { animationNames[i], info.animationFrames[i] } );
+                result.animations.push_back( { animationNames[i], info.animationFrames[i], i < info.frameXOffset.size() ? info.frameXOffset[i] : std::vector<int>{} } );
             }
         }
         return result;
+    }
+
+    std::vector<Image> GameData::unitSprites( const Unit & unit, const Variant variant ) const
+    {
+        // Also for the fheroes2 variant, because this finds damaged files, which fheroes2 does not check for.
+        std::vector<Image> original = loadImages( unit.spriteFile );
+        if ( variant == Variant::Original ) {
+            return original;
+        }
+
+        initEngine( _gameDir );
+
+        const int icnId = fheroes2::getMonsterData( unit.engineId ).icnId;
+        const uint32_t count = Assets::getImageCount( icnId );
+
+        std::vector<Image> result;
+        result.reserve( count );
+        for ( uint32_t i = 0; i < count; ++i ) {
+            const fheroes2::Sprite & sprite = Assets::getImage( icnId, i );
+            result.push_back( detail::convertImage( sprite, sprite.x(), sprite.y() ) );
+        }
+        return result;
+    }
+
+    Sound GameData::loadSound( const std::string_view name ) const
+    {
+        if ( name.size() < 4 || !detail::equalsIgnoreCase( name.substr( name.size() - 4 ), ".82m" ) ) {
+            throw std::runtime_error( std::string( name ) + ": not a sound file" );
+        }
+        // The files have no header, all use the same format.
+        return { 22050, readFile( name ) };
     }
 
     std::vector<Image> GameData::loadImages( const std::string_view name ) const

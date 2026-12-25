@@ -15,30 +15,47 @@ namespace h2
     struct Animation
     {
         std::string name; // for example "death"
-        std::vector<int> frames; // indices into the unit's sprite file
+        std::vector<int> frames; // indices into the unit's sprites
+
+        // Only for movement, otherwise empty: how far the unit has walked in each frame, in pixels.
+        // It is part of the image offsets, so subtract it from them to show the unit walking on the spot.
+        std::vector<int> shiftX;
     };
+
+    inline bool operator==( const Animation & a, const Animation & b )
+    {
+        return a.name == b.name && a.frames == b.frames && a.shiftX == b.shiftX;
+    }
 
     enum class Variant
     {
         // Exactly what the game files contain.
         Original,
-        // With the corrections fheroes2 applies. For some units (Swordsman and Golem families) the frames
-        // include extra ones that fheroes2 adds to the sprites, so do not combine these with original sprites.
+        // With the corrections fheroes2 applies. For some units (Swordsman and Golem families) the animations
+        // use extra frames that fheroes2 adds to the sprites, so always load both as the same variant.
         Fheroes2
     };
 
     struct UnitAnimations
     {
         std::vector<Animation> animations; // only those the unit has
-        uint32_t moveSpeed = 0;
-        uint32_t shootSpeed = 0;
-        uint32_t flightSpeed = 0;
+        uint32_t moveSpeed = 0; // milliseconds to move by one tile
+        uint32_t shootSpeed = 0; // milliseconds until the shot leaves
+        uint32_t flightSpeed = 0; // pixels per flight cycle
+    };
+
+    // Mono, 8 bits per sample, unsigned.
+    struct Sound
+    {
+        uint32_t sampleRate = 0;
+        std::vector<uint8_t> samples;
     };
 
     // An installed copy of the game.
     //
     // fheroes2 keeps its state in unsynchronised globals, so use this class from one thread only.
     // Variant::Fheroes2 works with a single game folder per process and throws if it is used with another.
+    // It also needs fheroes2's own file files/data/resurrection.h2d next to the program.
     class GameData
     {
     public:
@@ -65,6 +82,12 @@ namespace h2
         std::vector<uint8_t> readFile( std::string_view name ) const;
 
         UnitAnimations unitAnimations( const Unit & unit, Variant variant = Variant::Original ) const;
+
+        // The images that the frames of unitAnimations() refer to.
+        std::vector<Image> unitSprites( const Unit & unit, Variant variant = Variant::Original ) const;
+
+        // Reads an 82M file. Throws std::runtime_error if it is missing.
+        Sound loadSound( std::string_view name ) const;
 
         // Decodes an original image file: ICN and TIL files hold any number of images, BMP files one.
         // Throws std::runtime_error if the file is missing, damaged, or not an image.

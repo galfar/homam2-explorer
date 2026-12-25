@@ -5,6 +5,7 @@ add_test(NAME core COMMAND test_core)
 # Needs an installed game. Skipped unless the HOMM2_DIR environment variable is set.
 add_executable(test_game_data test_game_data.cpp)
 target_link_libraries(test_game_data PRIVATE h2core h2_warnings)
+h2_deploy_assets(test_game_data)
 add_test(NAME game_data COMMAND test_game_data)
 set_tests_properties(game_data PROPERTIES SKIP_RETURN_CODE 77)
 
@@ -18,9 +19,15 @@ if(TARGET h2app)
   add_executable(test_app test_app.cpp)
   target_link_libraries(test_app PRIVATE h2app h2_warnings)
   h2_deploy_qt(test_app)
+  # It uses the same files next to the program, and two targets must not copy them at the same time.
+  add_dependencies(test_app test_game_data)
   add_test(NAME app COMMAND test_app)
-  set_tests_properties(app PROPERTIES SKIP_RETURN_CODE 77)
+  # The time limit matters if an unexpected message box waits for a click.
+  set_tests_properties(app PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
+  # Test machines may have neither a sound card nor, except on Windows, a display.
+  set(app_environment SDL_AUDIODRIVER=dummy)
   if(NOT WIN32)
-    set_tests_properties(app PROPERTIES ENVIRONMENT QT_QPA_PLATFORM=offscreen)
+    list(APPEND app_environment QT_QPA_PLATFORM=offscreen)
   endif()
+  set_tests_properties(app PROPERTIES ENVIRONMENT "${app_environment}")
 endif()

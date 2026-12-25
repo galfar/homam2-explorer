@@ -5,8 +5,9 @@ It is built on the file format and game logic code of [fheroes2](https://github.
 
 Early stage. So far there is:
 
-- `h2explorer`, a GUI for browsing all sprites and terrain tiles and exporting them as PNG
-- `h2x`, a command-line tool for unit data, archive contents and PNG export
+- `h2explorer`, a GUI for units with their animations, stats and sounds, and for all sprites and terrain tiles
+- `h2x`, a command-line tool for unit data, archive contents and export
+
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the design and the plan.
 
 ## Building
@@ -48,18 +49,37 @@ Start `h2explorer` and choose the game folder, the one that contains `DATA`. It 
 Select a group or file in the tree to see everything inside it, and double-click a picture to open it.
 Zoom with the slider or Ctrl + mouse wheel. Ctrl+E exports the selection.
 
+The Units tab plays a unit's animations. "Actions" are what you see in battle, "Stored animations" are the pieces
+they are made of in the game files. fheroes2 corrects some mistakes in the original sprites and animations,
+and the list at the top right switches between both versions.
+
 ## Using h2x
 
 ```
 h2x units sorceress
 h2x unit phoenix --data "C:\Games\HoMM 2 Gold"
 h2x files --data "C:\Games\HoMM 2 Gold"
+h2x export phoenix --data "C:\Games\HoMM 2 Gold" --out units
 h2x export PHOENIX.ICN --data "C:\Games\HoMM 2 Gold" --out sprites
 ```
+
+Add `--fheroes2` to `unit` or to the export of a unit to get the version corrected by fheroes2.
 
 The game folder is the one that contains `DATA`. Setting the `HOMM2_DIR` environment variable replaces `--data`,
 and also enables the tests that check against real game data. Game files are only read, never changed.
 
+## Exported units
+
+Each unit gets a folder with a sprite sheet (PNG), its sounds (WAV) and a JSON file with stats and animations:
+
+- `frames` lists where each sprite is on the sheet (`rect`: x, y, width, height), and its `offset` from the unit's position.
+- `animations` refer to `frames` by index. While a unit walks, its position is part of the offsets.
+  Subtract `shiftX` from them to show it walking on the spot.
+- `timing` has the milliseconds for a move by one tile (`moveMs`) and for a shot (`shootMs`).
+
 ## License
 
 GPL v3, see [LICENSE](LICENSE). No game assets are included, you need your own copy of the game.
+
+The build copies `resurrection.h2d`, artwork made by the fheroes2 project, next to the programs. It is licensed under
+[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).

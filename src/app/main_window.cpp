@@ -16,11 +16,13 @@
 #include "h2core/catalog.h"
 #include "image_browser.h"
 #include "image_store.h"
+#include "unit_browser.h"
 
 MainWindow::MainWindow( QWidget * parent )
     : QMainWindow( parent )
     , _pages( new QStackedWidget )
     , _tabs( new QTabWidget )
+    , _units( new UnitBrowser )
     , _sprites( new ImageBrowser )
     , _tiles( new ImageBrowser )
 {
@@ -35,6 +37,7 @@ MainWindow::MainWindow( QWidget * parent )
     startLayout->addWidget( startButton, 0, Qt::AlignCenter );
     startLayout->addStretch();
 
+    _tabs->addTab( _units, tr( "Units" ) );
     _tabs->addTab( _sprites, tr( "Sprites" ) );
     _tabs->addTab( _tiles, tr( "Tiles" ) );
     _pages->addWidget( start );
@@ -44,7 +47,7 @@ MainWindow::MainWindow( QWidget * parent )
     QMenu * file = menuBar()->addMenu( tr( "&File" ) );
     // Shortcuts are set separately because Qt before 6.3 has no addAction() that takes them in this order.
     file->addAction( tr( "&Open game folder…" ), this, &MainWindow::chooseGameFolder )->setShortcut( QKeySequence::Open );
-    _export = file->addAction( tr( "&Export selection as PNG…" ), this, [this]() { static_cast<ImageBrowser *>( _tabs->currentWidget() )->exportSelection(); } );
+    _export = file->addAction( tr( "&Export selection…" ), this, [this]() { static_cast<Browser *>( _tabs->currentWidget() )->exportSelection(); } );
     _export->setShortcut( QKeySequence( Qt::CTRL | Qt::Key_E ) );
     _export->setEnabled( false );
     file->addSeparator();
@@ -62,7 +65,8 @@ bool MainWindow::openGameFolder( const QString & dir )
         const h2::ImageGroup sprites = h2::spriteCatalog( store->data() );
         const h2::ImageGroup tiles = h2::tileCatalog( store->data() );
 
-        // The old store has to stay alive until neither browser uses it.
+        // The old store has to stay alive until no browser uses it.
+        _units->setStore( store.get() );
         _sprites->setContents( store.get(), sprites );
         _tiles->setContents( store.get(), tiles );
         _store = std::move( store );

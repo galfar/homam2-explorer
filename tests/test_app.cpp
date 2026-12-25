@@ -1,17 +1,37 @@
+#include <cstdint>
+#include <exception>
 #include <iostream>
+#include <vector>
 
 #include <QApplication>
+#include <QComboBox>
 #include <QDir>
+#include <QElapsedTimer>
+#include <QFile>
+#include <QFileDialog>
+#include <QFileInfo>
+#include <QGraphicsItem>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QLineEdit>
+#include <QListWidget>
 #include <QPixmap>
 #include <QSlider>
 #include <QTabWidget>
+#include <QTemporaryDir>
+#include <QTimer>
 #include <QTreeWidget>
 
 #include "check.h"
 #include "gallery.h"
 #include "image_browser.h"
+#include "image_store.h"
+#include "image_view.h"
 #include "main_window.h"
+#include "sound_player.h"
+#include "unit_browser.h"
+#include "unit_view.h"
 
 namespace
 {
@@ -28,7 +48,8 @@ namespace
     }
 
     // Selects the item whose text contains 'text' and captures the window.
-    QTreeWidgetItem * select( MainWindow & window, const ImageBrowser * browser, const QString & text, const QString & name )
+    template <typename BrowserType>
+    QTreeWidgetItem * select( MainWindow & window, const BrowserType * browser, const QString & text, const QString & name )
     {
         QTreeWidgetItem * item = findItem( browser->tree(), text );
         CHECK( item != nullptr );
@@ -38,17 +59,156 @@ namespace
         }
         return item;
     }
+
+    // Keeps dialogs off the screen, like the main window.
+    class HideWindows : public QObject
+    {
+    public:
+        using QObject::QObject;
+
+        bool eventFilter( QObject * object, QEvent * event ) override
+        {
+            if ( event->type() == QEvent::Polish ) {
+                if ( auto * widget = qobject_cast<QWidget *>( object ); widget != nullptr && widget->isWindow() ) {
+                    widget->setAttribute( Qt::WA_DontShowOnScreen );
+                }
+            }
+            return QObject::eventFilter( object, event );
+        }
+    };
+
+    // Exports the selection of a tab and chooses 'dir' in the dialog that opens.
+    void exportTo( Browser * browser, const QString & dir )
+    {
+        bool answered = false;
+        QTimer::singleShot( 0, browser, [&]() {
+            auto * dialog = qobject_cast<QFileDialog *>( QApplication::activeModalWidget() );
+            CHECK( dialog != nullptr );
+            if ( dialog != nullptr ) {
+                dialog->setDirectory( dir );
+                dialog->selectFile( dir );
+                answered = QMetaObject::invokeMethod( dialog, "accept" );
+            }
+        } );
+        browser->exportSelection();
+        CHECK( answered );
+    }
+
+    void selectAnimation( const UnitBrowser * browser, const QString & title )
+    {
+        auto * list = browser->findChild<QListWidget *>();
+        const QList<QListWidgetItem *> found = list->findItems( "  " + title, Qt::MatchExactly );
+        CHECK( !found.isEmpty() );
+        if ( !found.isEmpty() ) {
+            list->setCurrentItem( found.front() );
+        }
+    }
+
+    // Plays silence, twice because the second sound reuses the device.
+    void testSound()
+    {
+        try {
+            SoundPlayer player;
+            player.play( { 22050, std::vector<uint8_t>( 2205, 0x80 ) } );
+            player.play( { 22050, std::vector<uint8_t>( 2205, 0x80 ) } );
+        }
+        catch ( const std::exception & error ) {
+            std::cerr << error.what() << '\n';
+            ++failures;
+        }
+    }
+
+    void testUnits( MainWindow & window )
+    {
+        UnitBrowser * browser = window.units();
+        window.findChild<QTabWidget *>()->setCurrentWidget( browser );
+        CHECK( browser->tree()->topLevelItemCount() == 7 );
+        select( window, browser, "Knight", "units_race" );
+        CHECK( browser->findChild<Gallery *>()->model()->rowCount() == 11 );
+
+        select( window, browser, "Phoenix", "unit_phoenix" );
+        selectAnimation( browser, "Two-tile attack" );
+        capture( window, "unit_phoenix_attack" );
+
+        // The standing unit is in the middle.
+        selectAnimation( browser, "Stand" );
+        const ImageView * image = browser->findChild<UnitView *>()->imageView();
+        const QPointF center = image->items().front()->sceneBoundingRect().center();
+        CHECK( ( image->mapFromScene( center ) - image->viewport()->rect().center() ).manhattanLength() < 12 );
+        selectAnimation( browser, "Two-tile attack" );
+
+        // Playing moves on by itself.
+        QWidget * view = browser->findChild<UnitView *>();
+        QSlider * position = nullptr;
+        for ( QSlider * slider : view->findChildren<QSlider *>() ) {
+            position = slider;
+        }
+        CHECK( position != nullptr && position->maximum() == 5 );
+        QElapsedTimer time;
+        time.start();
+        while ( position->value() == 0 && time.elapsed() < 3000 ) {
+            QApplication::processEvents( QEventLoop::WaitForMoreEvents, 50 );
+        }
+        CHECK( position->value() > 0 );
+
+        select( window, browser, "Swordsman", "unit_swordsman" );
+        auto * variant = view->findChild<QComboBox *>();
+        CHECK( position->maximum() >= 0 );
+        selectAnimation( browser, "Move" );
+        CHECK( position->maximum() == 6 );
+        variant->setCurrentIndex( 1 );
+        CHECK( variant->currentIndex() == 1 );
+        CHECK( position->maximum() == 7 ); // still the same animation, which has one more frame now
+        capture( window, "unit_swordsman_corrected" );
+
+        QTemporaryDir dir( "test_app_export_XXXXXX" );
+        const QString path = QFileInfo( dir.path() ).absoluteFilePath();
+        exportTo( browser, path );
+        QFile json( path + "/swordsman-fheroes2/swordsman.json" );
+        CHECK( json.open( QIODevice::ReadOnly ) );
+        const QJsonObject unit = QJsonDocument::fromJson( json.readAll() ).object();
+        CHECK( unit["name"].toString() == "Swordsman" );
+        CHECK( unit["source"].toObject()["variant"].toString() == "fheroes2" );
+        CHECK( unit["frames"].toArray().size() == 46 );
+        CHECK( unit["animations"].toObject()["move"].toObject()["frames"].toArray().size() == 8 );
+        CHECK( unit["animations"].toObject()["move"].toObject()["shiftX"].toArray().size() == 8 );
+        CHECK( QFile::exists( path + "/swordsman-fheroes2/" + unit["sounds"].toObject()["attack"].toString() ) );
+
+        // The picture on the sheet is the one from the game.
+        const QImage sheet( path + "/swordsman-fheroes2/" + unit["sheet"].toString() );
+        const QJsonArray rect = unit["frames"].toArray()[1].toObject()["rect"].toArray();
+        const QImage onSheet = sheet.copy( rect[0].toInt(), rect[1].toInt(), rect[2].toInt(), rect[3].toInt() );
+        ImageStore store( qEnvironmentVariable( "HOMM2_DIR" ) );
+        CHECK( onSheet.convertToFormat( QImage::Format_RGBA8888 ) == store.load( "SWORDSMN.ICN" )->at( 1 ).image );
+
+        // A whole race, this time original again.
+        variant->setCurrentIndex( 0 );
+        select( window, browser, "Sorceress", "units_sorceress" );
+        exportTo( browser, path );
+        CHECK( QDir( path ).entryList( QDir::Dirs | QDir::NoDotAndDotDot ).size() == 1 + 9 );
+        CHECK( QFile::exists( path + "/phoenix/phoenix.json" ) );
+
+        // The same for the older tabs.
+        window.findChild<QTabWidget *>()->setCurrentWidget( window.sprites() );
+        window.sprites()->tree()->setCurrentItem( findItem( window.sprites()->tree(), "PHOENIX.ICN" ) );
+        exportTo( window.sprites(), path );
+        CHECK( QFile::exists( path + "/PHOENIX/001.png" ) );
+    }
 }
 
 int main( int argc, char ** argv )
 {
+    QApplication::setAttribute( Qt::AA_DontUseNativeDialogs );
     QApplication app( argc, argv );
+    HideWindows hideWindows;
+    app.installEventFilter( &hideWindows );
     QDir().mkpath( "test_app_images" );
 
     MainWindow window;
     window.setAttribute( Qt::WA_DontShowOnScreen );
     window.show();
     capture( window, "start" );
+    testSound();
 
     const QString dir = qEnvironmentVariable( "HOMM2_DIR" );
     if ( dir.isEmpty() ) {
@@ -57,6 +217,8 @@ int main( int argc, char ** argv )
     }
 
     CHECK( window.openGameFolder( dir ) );
+    testUnits( window );
+    window.findChild<QTabWidget *>()->setCurrentWidget( window.sprites() );
     select( window, window.sprites(), "Units", "group" );
     select( window, window.sprites(), "Sorceress", "race" );
 

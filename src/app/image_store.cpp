@@ -22,6 +22,16 @@ ImageStore::ImageStore( const QString & gameDir )
     , _cache( cacheSizeKiB )
 {}
 
+Frames ImageStore::convert( const std::vector<h2::Image> & images ) const
+{
+    Frames frames;
+    frames.reserve( images.size() );
+    for ( const h2::Image & image : images ) {
+        frames.push_back( { toQImage( h2::toRgba( image, _palette ) ), { image.offsetX, image.offsetY } } );
+    }
+    return frames;
+}
+
 const ImageStore::Entry & ImageStore::entry( const QString & file )
 {
     if ( const Entry * cached = _cache.object( file ) ) {
@@ -32,13 +42,12 @@ const ImageStore::Entry & ImageStore::entry( const QString & file )
     auto created = std::make_unique<Entry>();
     qsizetype bytes = 0;
     try {
-        for ( const h2::Image & image : _data.loadImages( file.toStdString() ) ) {
-            frames->push_back( { toQImage( h2::toRgba( image, _palette ) ), { image.offsetX, image.offsetY } } );
-            bytes += frames->back().image.sizeInBytes();
+        *frames = convert( _data.loadImages( file.toStdString() ) );
+        for ( const Frame & frame : *frames ) {
+            bytes += frame.image.sizeInBytes();
         }
     }
     catch ( const std::exception & error ) {
-        frames->clear();
         created->error = QString::fromStdString( error.what() );
     }
     created->frames = std::move( frames );

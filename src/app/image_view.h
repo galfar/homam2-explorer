@@ -13,7 +13,11 @@ class ImageView : public QGraphicsView
 public:
     explicit ImageView( QWidget * parent = nullptr );
 
+    // Shows an image on its own, centered.
     void setImage( const QImage & image );
+
+    // For animations: draws the image at a position in the scene and leaves setSceneRect() to the caller.
+    void showImageAt( const QImage & image, const QPoint & position );
 
     int zoom() const
     {

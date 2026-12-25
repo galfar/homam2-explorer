@@ -10,6 +10,7 @@
 #include "check.h"
 #include "h2core/catalog.h"
 #include "h2core/game_data.h"
+#include "h2core/sequence.h"
 #include "h2core/unit.h"
 
 namespace
@@ -19,6 +20,25 @@ namespace
         files.insert( files.end(), group.files.begin(), group.files.end() );
         for ( const h2::ImageGroup & child : group.groups ) {
             collect( child, files );
+        }
+    }
+
+    // Every frame that the animations use must exist, and have a shift.
+    void checkFrames( const h2::GameData & data, const h2::Unit & unit, const h2::Variant variant )
+    {
+        const int frameCount = static_cast<int>( data.unitSprites( unit, variant ).size() );
+        const h2::UnitSequences sequences = h2::unitSequences( data.unitAnimations( unit, variant ) );
+        CHECK( !sequences.actions.empty() );
+        for ( const auto & list : { sequences.actions, sequences.parts } ) {
+            for ( const h2::Sequence & sequence : list ) {
+                CHECK( sequence.shiftX.size() == sequence.frames.size() );
+                for ( const int frame : sequence.frames ) {
+                    if ( frame < 0 || frame >= frameCount ) {
+                        std::cerr << unit.name << ": " << sequence.title << " uses missing frame " << frame << '\n';
+                        ++failures;
+                    }
+                }
+            }
         }
     }
 
@@ -68,29 +88,30 @@ int main()
             CHECK( !archive.entries().empty() );
         }
 
+        int correctedCount = 0;
         for ( const h2::Unit & unit : h2::units() ) {
-            const int frameCount = static_cast<int>( data.spriteFrameCount( unit.spriteFile ) );
-            bool framesValid = true;
-            for ( const h2::Animation & animation : data.unitAnimations( unit ).animations ) {
-                for ( const int frame : animation.frames ) {
-                    framesValid = framesValid && frame >= 0 && frame < frameCount;
-                }
+            for ( const h2::Variant variant : { h2::Variant::Original, h2::Variant::Fheroes2 } ) {
+                checkFrames( data, unit, variant );
             }
-            if ( !framesValid ) {
-                std::cerr << unit.name << ": an animation uses a frame outside " << unit.spriteFile << '\n';
-                ++failures;
+            if ( !( data.unitSprites( unit ) == data.unitSprites( unit, h2::Variant::Fheroes2 ) ) ) {
+                std::cout << "fheroes2 corrects the sprites of " << unit.name << '\n';
+                ++correctedCount;
             }
-
-            CHECK( !data.unitAnimations( unit, h2::Variant::Fheroes2 ).animations.empty() );
 
             const h2::UnitSounds & s = unit.sounds;
             for ( const std::string & sound : { s.attack, s.death, s.movement, s.wince, s.shot, s.takeoff, s.landing, s.explosion } ) {
-                if ( !sound.empty() && data.readFile( sound ).empty() ) {
+                if ( !sound.empty() && data.loadSound( sound ).samples.empty() ) {
                     std::cerr << unit.name << ": " << sound << " is empty\n";
                     ++failures;
                 }
             }
         }
+
+        // Swordsman, Master Swordsman, Iron Golem, Steel Golem, Phoenix and Champion.
+        CHECK( correctedCount == 6 );
+        // The extra frame is made with artwork that comes with fheroes2.
+        const std::vector<h2::Image> swordsman = data.unitSprites( *h2::findUnit( "swordsman" ), h2::Variant::Fheroes2 );
+        CHECK( swordsman.size() == 46 && !( swordsman[45].pixels == swordsman[3].pixels ) );
 
         testAllImages( data );
     }

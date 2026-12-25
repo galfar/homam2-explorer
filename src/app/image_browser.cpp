@@ -1,27 +1,26 @@
 #include "image_browser.h"
 
 #include <exception>
-#include <functional>
+#include <filesystem>
 
-#include <QApplication>
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
 #include <QMessageBox>
-#include <QProgressDialog>
-#include <QSignalBlocker>
-#include <QSlider>
 #include <QSplitter>
 #include <QStackedWidget>
 #include <QTreeWidget>
 #include <QVBoxLayout>
 
+#include "export_dialog.h"
 #include "gallery.h"
 #include "h2export/image_export.h"
 #include "image_store.h"
 #include "image_view.h"
+#include "tree_filter.h"
+#include "zoom_slider.h"
 
 namespace
 {
@@ -32,10 +31,6 @@ namespace
         FileItem,
         FrameItem
     };
-
-    // One step of the zoom slider, in percent. Single images only have whole multiples, to keep all pixels the same size.
-    constexpr int galleryZoomStep = 25;
-    constexpr int viewZoomStep = 100;
 
     constexpr int fileRole = Qt::UserRole;
     constexpr int frameRole = Qt::UserRole + 1;
@@ -60,15 +55,14 @@ namespace
 }
 
 ImageBrowser::ImageBrowser( QWidget * parent )
-    : QWidget( parent )
+    : Browser( parent )
     , _filter( new QLineEdit )
     , _tree( new QTreeWidget )
     , _stack( new QStackedWidget )
     , _gallery( new Gallery )
     , _view( new ImageView )
     , _info( new QLabel )
-    , _zoom( new QSlider( Qt::Horizontal ) )
-    , _zoomLabel( new QLabel )
+    , _zoom( new ZoomSlider( _gallery, _view ) )
 {
     _filter->setPlaceholderText( tr( "Filter" ) );
     _filter->setClearButtonEnabled( true );
@@ -76,11 +70,6 @@ ImageBrowser::ImageBrowser( QWidget * parent )
     _stack->addWidget( _gallery );
     _stack->addWidget( _view );
     _info->setTextInteractionFlags( Qt::TextSelectableByMouse );
-    _zoom->setFixedWidth( 180 );
-    _zoom->setPageStep( 1 );
-    // Room for the longest text, so that the slider does not move while it is dragged.
-    _zoomLabel->setMinimumWidth( _zoomLabel->fontMetrics().horizontalAdvance( "1600%" ) );
-    _zoomLabel->setAlignment( Qt::AlignRight | Qt::AlignVCenter );
 
     auto * left = new QWidget;
     auto * leftLayout = new QVBoxLayout( left );
@@ -90,9 +79,7 @@ ImageBrowser::ImageBrowser( QWidget * parent )
 
     auto * bottom = new QHBoxLayout;
     bottom->addWidget( _info, 1 );
-    bottom->addWidget( new QLabel( tr( "Zoom" ) ) );
     bottom->addWidget( _zoom );
-    bottom->addWidget( _zoomLabel );
 
     auto * right = new QWidget;
     auto * rightLayout = new QVBoxLayout( right );
@@ -113,13 +100,6 @@ ImageBrowser::ImageBrowser( QWidget * parent )
     connect( _tree, &QTreeWidget::itemExpanded, this, &ImageBrowser::addFrames );
     connect( _filter, &QLineEdit::textChanged, this, &ImageBrowser::applyFilter );
     connect( _gallery, &Gallery::activated, this, [this]( const QModelIndex & index ) { openGalleryItem( index.row() ); } );
-    connect( _zoom, &QSlider::valueChanged, this, &ImageBrowser::zoomSliderMoved );
-    connect( _gallery, &Gallery::zoomStepRequested, this, [this]( const int step ) { _zoom->setValue( _zoom->value() + step ); } );
-    connect( _view, &ImageView::zoomChanged, this, [this]( const int zoom ) {
-        if ( _stack->currentWidget() == _view ) {
-            _zoom->setValue( zoom );
-        }
-    } );
 
     _view->setZoom( 2 );
     showGallery( true );
@@ -246,24 +226,7 @@ void ImageBrowser::openGalleryItem( int row )
 
 void ImageBrowser::applyFilter( const QString & text )
 {
-    // Shows files that match, everything in groups that match, and the groups around them.
-    const std::function<bool( QTreeWidgetItem *, bool )> update = [&]( QTreeWidgetItem * item, const bool parentMatches ) {
-        const bool matches = parentMatches || item->text( 0 ).contains( text, Qt::CaseInsensitive );
-        bool visible = matches;
-        if ( item->type() == GroupItem ) {
-            for ( int i = 0; i < item->childCount(); ++i ) {
-                visible = update( item->child( i ), matches ) || visible;
-            }
-            if ( !text.isEmpty() && visible ) {
-                item->setExpanded( true );
-            }
-        }
-        item->setHidden( !visible );
-        return visible;
-    };
-    for ( int i = 0; i < _tree->topLevelItemCount(); ++i ) {
-        update( _tree->topLevelItem( i ), false );
-    }
+    filterTree( _tree, text, GroupItem );
 
     // The gallery shows the same items as the tree.
     if ( QTreeWidgetItem * current = _tree->currentItem(); current != nullptr && current->type() == GroupItem ) {
@@ -273,29 +236,8 @@ void ImageBrowser::applyFilter( const QString & text )
 
 void ImageBrowser::showGallery( const bool gallery )
 {
-    // The slider belongs to whichever of the two is visible, and each keeps its own zoom.
-    const QSignalBlocker blocker( _zoom );
     _stack->setCurrentWidget( gallery ? static_cast<QWidget *>( _gallery ) : _view );
-    _zoom->setRange( gallery ? 2 : 1, 16 );
-    _zoom->setValue( gallery ? _gallery->zoom() / galleryZoomStep : _view->zoom() );
-    updateZoomLabel();
-}
-
-void ImageBrowser::zoomSliderMoved( const int value )
-{
-    if ( _stack->currentWidget() == _gallery ) {
-        _gallery->setZoom( value * galleryZoomStep );
-    }
-    else {
-        _view->setZoom( value );
-    }
-    updateZoomLabel();
-}
-
-void ImageBrowser::updateZoomLabel()
-{
-    const int step = _stack->currentWidget() == _gallery ? galleryZoomStep : viewZoomStep;
-    _zoomLabel->setText( QString( "%1%" ).arg( _zoom->value() * step ) );
+    _zoom->control( gallery );
 }
 
 void ImageBrowser::exportSelection()
@@ -305,7 +247,9 @@ void ImageBrowser::exportSelection()
         return;
     }
     if ( item->type() != FrameItem ) {
-        exportFiles( filesIn( item ) );
+        const std::vector<QString> files = filesIn( item );
+        exportToFolder( this, tr( "Choose where to export, each file gets its own folder" ), files.size(),
+                        [&]( const size_t i, const std::filesystem::path & dir ) { h2::exportImages( _store->data(), _store->palette(), files[i].toStdString(), dir ); } );
         return;
     }
 
@@ -322,33 +266,5 @@ void ImageBrowser::exportSelection()
     }
     catch ( const std::exception & error ) {
         QMessageBox::warning( this, tr( "Export failed" ), QString::fromStdString( error.what() ) );
-    }
-}
-
-void ImageBrowser::exportFiles( const std::vector<QString> & files )
-{
-    const QString dir = QFileDialog::getExistingDirectory( this, tr( "Choose where to export, each file gets its own folder" ) );
-    if ( dir.isEmpty() ) {
-        return;
-    }
-
-    QProgressDialog progress( tr( "Exporting…" ), tr( "Cancel" ), 0, static_cast<int>( files.size() ), this );
-    progress.setWindowModality( Qt::WindowModal );
-
-    QStringList errors;
-    for ( const QString & file : files ) {
-        if ( progress.wasCanceled() ) {
-            break;
-        }
-        try {
-            h2::exportImages( _store->data(), _store->palette(), file.toStdString(), QFileInfo( dir ).filesystemFilePath() );
-        }
-        catch ( const std::exception & error ) {
-            errors << QString::fromStdString( error.what() );
-        }
-        progress.setValue( progress.value() + 1 );
-    }
-    if ( !errors.isEmpty() ) {
-        QMessageBox::warning( this, tr( "Some files were not exported" ), errors.mid( 0, 10 ).join( '\n' ) );
     }
 }

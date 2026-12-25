@@ -4,6 +4,7 @@
 #include <exception>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <set>
 #include <string>
 #include <vector>
@@ -13,7 +14,9 @@
 #include "h2core/game_data.h"
 #include "h2core/image.h"
 #include "h2core/unit.h"
+#include "h2core/sequence.h"
 #include "h2export/image_export.h"
+#include "h2export/unit_export.h"
 
 namespace
 {
@@ -121,6 +124,45 @@ namespace
         CHECK_THROWS( h2::writePng( dir / "empty.png", h2::RgbaImage{} ) );
         CHECK_THROWS( h2::writePng( dir / "missing" / "image.png", rgba ) );
     }
+
+    void testSequences()
+    {
+        h2::UnitAnimations animations;
+        animations.moveSpeed = 400;
+        animations.animations = { { "move-start", { 2 }, { 1 } }, { "move", { 3, 4 }, { 5, 9 } }, { "static", { 1 }, {} }, { "attack-front", { 5, 6 }, {} },
+                                  { "attack-front-end", { 7 }, {} }, { "idle-1", { 8 }, {} } };
+        const h2::UnitSequences sequences = h2::unitSequences( animations );
+        CHECK( sequences.parts.size() == animations.animations.size() );
+        for ( const h2::Sequence & action : sequences.actions ) {
+            CHECK( action.frameMs > 0 && !action.frames.empty() && action.shiftX.size() == action.frames.size() );
+        }
+
+        const auto find = [&sequences]( const std::string & title ) {
+            for ( const h2::Sequence & action : sequences.actions ) {
+                if ( action.title == title ) {
+                    return action;
+                }
+            }
+            return h2::Sequence{};
+        };
+        CHECK( ( find( "Attack" ).frames == std::vector<int>{ 5, 6, 7 } ) );
+        CHECK( ( find( "Move" ).frames == std::vector<int>{ 3, 4 } ) );
+        CHECK( find( "Move" ).frameMs == 200 && find( "Move" ).loops );
+        // Joined from its parts because there is no "move-one".
+        CHECK( ( find( "Move one tile" ).frames == std::vector<int>{ 2, 3, 4 } ) );
+        CHECK( ( find( "Move one tile" ).shiftX == std::vector<int>{ 1, 5, 9 } ) );
+        CHECK( find( "Idle 1" ).frames.size() == 1 );
+        CHECK( find( "Shoot" ).frames.empty() );
+    }
+
+    void testWav( const fs::path & dir )
+    {
+        h2::writeWav( dir / "sound.wav", { 22050, { 0x80, 0xFF, 0x00 } } );
+        std::ifstream file( dir / "sound.wav", std::ios::binary );
+        const std::vector<char> bytes( ( std::istreambuf_iterator<char>( file ) ), std::istreambuf_iterator<char>() );
+        CHECK( bytes.size() == 44 + 4 ); // padded to an even size
+        CHECK( std::string( bytes.data(), 4 ) == "RIFF" && bytes[4] == 40 && std::string( bytes.data() + 36, 4 ) == "data" && bytes[40] == 3 );
+    }
 }
 
 int main()
@@ -131,6 +173,8 @@ int main()
     testUnits();
     testArchive( dir );
     testImages( dir );
+    testSequences();
+    testWav( dir );
 
     // A folder without game data, and one that does not exist.
     CHECK_THROWS( h2::GameData{ dir } );

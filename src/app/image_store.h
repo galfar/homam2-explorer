@@ -36,6 +36,8 @@ public:
         return _palette;
     }
 
+    Frames convert( const std::vector<h2::Image> & images ) const;
+
     // Never null. A file that cannot be loaded gives no frames, see error().
     std::shared_ptr<const Frames> load( const QString & file );
 

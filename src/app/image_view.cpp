@@ -29,6 +29,7 @@ ImageView::ImageView( QWidget * parent )
     _item = scene()->addPixmap( {} );
     setDragMode( QGraphicsView::ScrollHandDrag );
     setTransformationAnchor( QGraphicsView::AnchorUnderMouse );
+    setResizeAnchor( QGraphicsView::AnchorViewCenter );
     viewport()->setAutoFillBackground( true );
 
     // Painted by the viewport rather than the scene, so that the squares do not grow with the zoom.
@@ -39,8 +40,14 @@ ImageView::ImageView( QWidget * parent )
 
 void ImageView::setImage( const QImage & image )
 {
-    _item->setPixmap( QPixmap::fromImage( image ) );
+    showImageAt( image, {} );
     setSceneRect( _item->boundingRect() );
+}
+
+void ImageView::showImageAt( const QImage & image, const QPoint & position )
+{
+    _item->setPixmap( QPixmap::fromImage( image ) );
+    _item->setPos( position );
 }
 
 void ImageView::setZoom( const int zoom )

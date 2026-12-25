@@ -23,6 +23,12 @@ namespace h2
         std::vector<uint8_t> transform;
     };
 
+    inline bool operator==( const Image & a, const Image & b )
+    {
+        return a.width == b.width && a.height == b.height && a.offsetX == b.offsetX && a.offsetY == b.offsetY && a.pixels == b.pixels
+               && a.transform == b.transform;
+    }
+
     struct Color
     {
         uint8_t r = 0;

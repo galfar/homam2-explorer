@@ -9,6 +9,7 @@ class ImageStore;
 class QAction;
 class QStackedWidget;
 class QTabWidget;
+class UnitBrowser;
 
 class MainWindow : public QMainWindow
 {
@@ -20,6 +21,11 @@ public:
 
     // Shows an error message and returns false if the folder has no usable game data.
     bool openGameFolder( const QString & dir );
+
+    UnitBrowser * units() const
+    {
+        return _units;
+    }
 
     ImageBrowser * sprites() const
     {
@@ -37,6 +43,7 @@ private:
     std::unique_ptr<ImageStore> _store;
     QStackedWidget * _pages;
     QTabWidget * _tabs;
+    UnitBrowser * _units;
     ImageBrowser * _sprites;
     ImageBrowser * _tiles;
     QAction * _export;

@@ -2,6 +2,9 @@ set(CMAKE_AUTOMOC ON)
 
 # A library, so that tests can use the widgets too.
 add_library(h2app STATIC
+  browser.h
+  export_dialog.cpp
+  export_dialog.h
   gallery.cpp
   gallery.h
   image_browser.cpp
@@ -11,10 +14,20 @@ add_library(h2app STATIC
   image_view.cpp
   image_view.h
   main_window.cpp
-  main_window.h)
+  main_window.h
+  sound_player.cpp
+  sound_player.h
+  tree_filter.cpp
+  tree_filter.h
+  unit_browser.cpp
+  unit_browser.h
+  unit_view.cpp
+  unit_view.h
+  zoom_slider.cpp
+  zoom_slider.h)
 
 target_include_directories(h2app PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(h2app PUBLIC h2core h2export Qt6::Widgets PRIVATE h2_warnings)
+target_link_libraries(h2app PUBLIC h2core h2export Qt6::Widgets PRIVATE SDL2::SDL2 h2_warnings)
 
 add_executable(h2explorer WIN32 MACOSX_BUNDLE main.cpp)
 target_link_libraries(h2explorer PRIVATE h2app h2_warnings)
@@ -31,3 +44,4 @@ function(h2_deploy_qt target)
 endfunction()
 
 h2_deploy_qt(h2explorer)
+h2_deploy_assets(h2explorer)

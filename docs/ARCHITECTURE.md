@@ -1,6 +1,6 @@
 # HoMaM2 Explorer: feasibility and architecture
 
-Status: milestone 0 is done except for a macOS build, milestone 1 is done for original sprites. The findings below are from 2026-12-25 and refer to fheroes2 `master` at `89bd46b`.
+Status: milestone 0 is done except for a macOS build, milestones 1 and 2 are done. The findings below are from 2026-12-25 and refer to fheroes2 `master` at `89bd46b`.
 The submodule is pinned to release 1.1.18.
 
 ## Verdict
@@ -32,6 +32,9 @@ Milestone 0 added a check of all 66 units against the GOG release: every animati
 sprite file, and every sound file is present.
 
 Milestone 1 added a check that all 986 image files (15,654 images) of the GOG release decode.
+
+Milestone 2 added a check that every frame used by the animations exists, for all units and both variants. fheroes2
+corrects the sprites of six units: Swordsman, Master Swordsman, Champion, Phoenix, Iron Golem and Steel Golem.
 
 **Not tested yet:** `.mp2` maps, macOS builds.
 Linux was tested on Ubuntu 22.04 (GCC 11, SDL2 2.0.20, SDL2_mixer 2.0.4), including the game data check.
@@ -147,7 +150,8 @@ animation frames and projectile offsets: the walk cycles of the Swordsman and Go
 that fheroes2 adds to the sprites, so **its animations and the original sprites must not be mixed**. An explorer should make this visible, so `h2core` has two sources:
 
 - **Original**: AGG bytes, sprite decoder and our own `*FRM.BIN` reader. The default.
-- **As in fheroes2**: `Assets::getImage` and `Bin_Info::GetMonsterInfo`. Offered as a toggle.
+- **As in fheroes2**: `Assets::getImage` and `Bin_Info::GetMonsterInfo`. Offered as a toggle in the Units tab.
+  Some corrections use fheroes2's own artwork, `resurrection.h2d`, which the build copies next to each program.
 
 ### Pixels
 
@@ -157,10 +161,12 @@ with shadows approximated as semi-transparent black. The opacity is measured fro
 
 ### Asset model
 
-Implemented so far: the Sprites and Tiles tabs, which share one widget (`ImageBrowser`) and differ only in their catalog.
-The game has no grouping of its own, so `h2core/catalog.h` derives one from file names.
+Each tab is a `Browser`, which is all the main window knows about it. The Sprites and Tiles tabs share one widget
+(`ImageBrowser`) and differ only in their catalog. The game has no grouping of its own, so `h2core/catalog.h` derives one
+from file names. The Units tab (`UnitBrowser`) has a viewer of its own. The gallery, zoom slider, tree filter and export
+dialog are shared.
 
-Once there are tabs with other content, each tab becomes one provider, so that adding an asset type does not touch the shell:
+If the tabs of milestone 4 turn out to repeat the same tree and gallery code, a common provider could look like this:
 
 ```cpp
 struct AssetNode { AssetId id; std::string title; std::vector<AssetNode> children; };
@@ -182,25 +188,29 @@ sounds, use a table instead.
 
 ### Unit export
 
-A folder with a sprite sheet and one JSON file. Animations refer to frames by index:
+A folder with a sprite sheet, WAV files and one JSON file. Animations refer to frames by index (shortened example):
 
 ```json
 {
   "schema": 1,
-  "id": "phoenix",
-  "name": "Phoenix",
-  "race": "sorceress",
-  "source": { "icn": "PHOENIX.ICN", "frm": "PHOENFRM.BIN", "variant": "original" },
-  "stats": { "attack": 12, "defense": 10, "damage": [20, 40], "hp": 100, "speed": 7, "shots": 0 },
-  "cost": { "gold": 1500 },
-  "sheet": "phoenix.png",
-  "frames": [ { "rect": [0, 0, 97, 88], "offset": [-41, -83] } ],
-  "animations": { "idle1": [1, 2, 3], "death": [20, 21, 22] },
-  "sounds": { "attack": "PHOEATTK.wav" }
+  "id": "archer",
+  "name": "Archer",
+  "race": "knight",
+  "source": { "icn": "ARCHER.ICN", "frm": "ARCHRFRM.BIN", "variant": "original" },
+  "stats": { "attack": 5, "defense": 3, "damage": [2, 3], "hp": 10, "speed": 2, "shots": 12, "growth": 8 },
+  "cost": { "gold": 150 },
+  "timing": { "moveMs": 465, "shootMs": 850, "flightPixels": 0 },
+  "sheet": "archer.png",
+  "frames": [ { "rect": [2, 0, 34, 66], "offset": [-18, -65] } ],
+  "animations": { "shoot-top": { "frames": [16, 17, 18, 19, 20, 21, 22] } },
+  "sounds": { "attack": "ARCHATTK.wav" }
 }
 ```
 
-Rects, offsets and frame numbers above are placeholders. `cost` lists every non-zero resource.
+`cost` lists every non-zero resource. Movement animations also have `shiftX`, the distance walked in each frame, which is
+part of the frame offsets. The README describes the format for users.
+
+Sounds are played with SDL, which is linked anyway, so Qt Multimedia is not needed.
 
 ## Plan
 

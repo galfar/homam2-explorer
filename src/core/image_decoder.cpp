@@ -15,24 +15,6 @@ namespace
     constexpr size_t fileHeaderSize = 6;
     constexpr size_t frameHeaderSize = 13;
 
-    h2::Image convert( const fheroes2::Image & source, const int offsetX, const int offsetY )
-    {
-        const size_t size = static_cast<size_t>( source.width() ) * static_cast<size_t>( source.height() );
-
-        h2::Image image;
-        image.width = source.width();
-        image.height = source.height();
-        image.offsetX = offsetX;
-        image.offsetY = offsetY;
-        if ( size > 0 ) {
-            image.pixels.assign( source.image(), source.image() + size );
-            if ( !source.singleLayer() ) {
-                image.transform.assign( source.transform(), source.transform() + size );
-            }
-        }
-        return image;
-    }
-
     // fheroes2::decodeICNSprite() trusts its input. This walks through the same commands without
     // writing anything, to make sure the decoder stays within both the data and the image.
     bool isIcnFrameValid( const uint8_t * data, const uint8_t * end, const fheroes2::ICNHeader & header )
@@ -99,6 +81,24 @@ namespace
 
 namespace h2::detail
 {
+    Image convertImage( const fheroes2::Image & source, const int offsetX, const int offsetY )
+    {
+        const size_t size = static_cast<size_t>( source.width() ) * static_cast<size_t>( source.height() );
+
+        Image image;
+        image.width = source.width();
+        image.height = source.height();
+        image.offsetX = offsetX;
+        image.offsetY = offsetY;
+        if ( size > 0 ) {
+            image.pixels.assign( source.image(), source.image() + size );
+            if ( !source.singleLayer() ) {
+                image.transform.assign( source.transform(), source.transform() + size );
+            }
+        }
+        return image;
+    }
+
     std::vector<Image> decodeIcn( const std::vector<uint8_t> & bytes )
     {
         if ( bytes.size() < fileHeaderSize ) {
@@ -137,7 +137,7 @@ namespace h2::detail
             }
 
             const fheroes2::Sprite sprite = fheroes2::decodeICNSprite( body + begin, body + end, header );
-            images.push_back( convert( sprite, sprite.x(), sprite.y() ) );
+            images.push_back( convertImage( sprite, sprite.x(), sprite.y() ) );
         }
         return images;
     }
@@ -162,7 +162,7 @@ namespace h2::detail
         std::vector<Image> images;
         images.reserve( count );
         for ( const fheroes2::Image & tile : tiles ) {
-            images.push_back( convert( tile, 0, 0 ) );
+            images.push_back( convertImage( tile, 0, 0 ) );
         }
         return images;
     }
@@ -173,7 +173,7 @@ namespace h2::detail
         if ( sprite.empty() ) {
             throw std::runtime_error( "damaged, the size does not match the header" );
         }
-        return { convert( sprite, 0, 0 ) };
+        return { convertImage( sprite, 0, 0 ) };
     }
 
     Palette decodePalette( const std::vector<uint8_t> & bytes )
