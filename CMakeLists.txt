@@ -39,6 +39,8 @@ elseif(H2_BUILD_GUI)
   message(STATUS "Qt 6 not found, the GUI will not be built. Set CMAKE_PREFIX_PATH to the Qt folder to build it.")
 endif()
 
+include(cmake/package.cmake)
+
 include(CTest)
 if(BUILD_TESTING)
   add_subdirectory(tests)

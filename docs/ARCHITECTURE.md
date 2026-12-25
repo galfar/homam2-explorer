@@ -1,6 +1,6 @@
 # HoMaM2 Explorer: feasibility and architecture
 
-Status: milestone 0 is done except for a macOS build, all others are done. The findings below are from 2026-12-25 and refer to fheroes2 `master` at `89bd46b`.
+Status: all milestones are done. The findings below are from 2026-12-25 and refer to fheroes2 `master` at `89bd46b`.
 The submodule is pinned to release 1.1.18.
 
 ## Verdict
@@ -47,7 +47,7 @@ FFmpeg's own decoder for the original files: **every picture and every sound sam
 (leaving out the extra last frame that some videos have for looping). About 3,400 damaged
 videos were decoded with AddressSanitizer without a memory error.
 
-**Not tested yet:** macOS builds, Qt 6.12 on Linux, and how music and sounds sound (the players were only checked
+**Not tested yet:** the GUI on macOS by hand (CI builds it and runs the tests), Qt 6.12 on Linux, and how music and sounds sound (the players were only checked
 silently).
 Linux was tested on Ubuntu 22.04 (GCC 11, Qt 6.2, SDL2 2.0.20, SDL2_mixer 2.0.4), including the game data checks. The exports
 of all 162 maps, pictures and JSON, have the same contents as on Windows.
@@ -274,7 +274,7 @@ Milestone 0 carries the remaining platform risk. Milestone 1 needs real game dat
 | An upstream refactor breaks the adapter | Pinned release, one adapter library, tests that run on every bump |
 | Our MP2 reader or renderer differs from fheroes2 | Compared with its map editor, see above. Repeat this when the submodule is bumped |
 | Upstream decoders trust their input | `h2core` validates every file before decoding, and reports bad ones |
-| No game data in CI | Use `resurrection.h2d`, the bundled maps and small synthetic files. Test original assets locally |
+| CI cannot have the full game | It downloads the free demo, whose license allows giving it to others. The expansion, most maps, recorded music and most videos are only tested locally |
 
 ## Licensing
 

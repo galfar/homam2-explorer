@@ -3,19 +3,33 @@ name: Build
 on:
   push:
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
 
+env:
+  # The free demo of the game, from the same place as in fheroes2's script/demo. Only used for tests, never packaged.
+  DEMO_URL: https://archive.org/download/HeroesofMightandMagicIITheSuccessionWars_1020/h2demo.zip
+  DEMO_SHA256: 12048c8b03875c81e69534a3813aaf6340975e77b762dc1b79a4ff5514240e3c
+
 jobs:
   build:
+    name: ${{ matrix.name }}
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, macos-15, windows-2025]
+        include:
+          - { name: Linux, os: ubuntu-24.04, package: homam2-explorer-linux-x64.zip }
+          - { name: Windows, os: windows-2025, package: homam2-explorer-windows-x64.zip }
+          # Only built and tested, there is no package for it yet.
+          - { name: macOS, os: macos-15 }
     runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           submodules: true
 
@@ -29,18 +43,75 @@ jobs:
         if: runner.os == 'macOS'
         run: brew install ninja sdl2 sdl2_mixer qtbase
 
+      - name: Install Qt (Windows)
+        if: runner.os == 'Windows'
+        uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06 # v4.5.0
+        with:
+          version: 6.12.1
+          arch: win64_msvc2022_64
+          cache: true
+
+      - name: Restore built vcpkg libraries (Windows)
+        if: runner.os == 'Windows'
+        uses: actions/cache@v6
+        with:
+          path: vcpkg-cache
+          key: vcpkg-${{ matrix.os }}-${{ hashFiles('vcpkg.json', 'cmake/vcpkg-ports/**') }}
+          restore-keys: vcpkg-${{ matrix.os }}-
+
       - name: Configure (Linux, macOS)
         if: runner.os != 'Windows'
         run: cmake --preset unix -B build/ci -DH2_BUILD_GUI=ON
 
-      # Without the GUI, because the runner has no Qt.
-      # The runner may not have Visual Studio 2026, so the "windows" preset is not used here.
+      # Not the "windows" preset, because vcpkg is in another place here.
       - name: Configure (Windows)
         if: runner.os == 'Windows'
-        run: cmake -B build/ci -A x64 "-DCMAKE_TOOLCHAIN_FILE=$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake"
+        run: |
+          mkdir -p vcpkg-cache
+          export VCPKG_DEFAULT_BINARY_CACHE="$GITHUB_WORKSPACE\\vcpkg-cache"
+          cmake -B build/ci -A x64 -DH2_BUILD_GUI=ON -DVCPKG_TARGET_TRIPLET=x64-windows \
+            "-DCMAKE_TOOLCHAIN_FILE=$VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake"
 
       - name: Build
         run: cmake --build build/ci --config Release --parallel
 
+      - name: Restore the game demo
+        id: demo
+        uses: actions/cache@v6
+        with:
+          path: demo
+          key: demo-${{ env.DEMO_SHA256 }}
+
+      - name: Download the game demo
+        if: steps.demo.outputs.cache-hit != 'true'
+        run: |
+          curl --fail --location --retry 5 --retry-all-errors --output h2demo.zip "$DEMO_URL"
+          echo "$DEMO_SHA256  h2demo.zip" | shasum -a 256 -c
+          unzip -q h2demo.zip -d demo
+
       - name: Test
-        run: ctest --test-dir build/ci -C Release --output-on-failure
+        run: HOMM2_DIR="$GITHUB_WORKSPACE/demo" ctest --test-dir build/ci -C Release --output-on-failure --parallel 4
+
+      - name: Package
+        if: matrix.package
+        env:
+          PACKAGE: ${{ matrix.package }}
+        run: |
+          cd build/ci
+          # Windows also has a "cpack" that belongs to Chocolatey.
+          "$(dirname "$(command -v cmake)")/cpack" -C Release
+          # The package must work on its own.
+          mkdir package-test
+          cd package-test
+          cmake -E tar xf "../$PACKAGE"
+          "./${PACKAGE%.zip}/h2x" unit phoenix
+
+      # The file is already a ZIP. Zipping it again would be a nuisance, and zipping the folder here would make
+      # the Linux programs lose their permission to run.
+      - name: Upload the package
+        if: matrix.package
+        uses: actions/upload-artifact@v7
+        with:
+          path: build/ci/${{ matrix.package }}
+          archive: false
+          if-no-files-found: error

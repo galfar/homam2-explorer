@@ -31,6 +31,7 @@
 #include "asset_browser.h"
 #include "check.h"
 #include "gallery.h"
+#include "game_folder.h"
 #include "h2core/map.h"
 #include "image_browser.h"
 #include "image_store.h"
@@ -129,7 +130,7 @@ namespace
         }
     }
 
-    void testAssets( MainWindow & window )
+    void testAssets( MainWindow & window, const bool demo )
     {
         auto * tabs = window.findChild<QTabWidget *>();
         QTemporaryDir dir( "test_app_export_XXXXXX" );
@@ -174,14 +175,14 @@ namespace
 
         select( window, window.mapObjects(), "Water objects", "objects_exported" );
         exportTo( window.mapObjects(), path );
-        CHECK( QDir( path ).entryList( QDir::Dirs | QDir::NoDotAndDotDot ).size() == 1 + 13 );
+        CHECK( QDir( path ).entryList( QDir::Dirs | QDir::NoDotAndDotDot ).size() == 1 + ( demo ? 11 : 13 ) );
     }
 
-    void testMaps( MainWindow & window, const QString & gameDir )
+    void testMaps( MainWindow & window, const QString & gameDir, const bool demo )
     {
         MapBrowser * browser = window.maps();
         window.findChild<QTabWidget *>()->setCurrentWidget( browser );
-        CHECK( browser->tree()->topLevelItemCount() == 5 );
+        CHECK( browser->tree()->topLevelItemCount() == ( demo ? 2 : 5 ) );
         select( window, browser, "Maps for fheroes2", "maps" );
         CHECK( browser->findChild<Gallery *>()->model()->rowCount() >= 13 );
 
@@ -254,7 +255,7 @@ namespace
         capture( window, "map_12" );
         slider->setValue( 1 );
 
-        select( window, browser, "Four Horsemen", "map_large" );
+        select( window, browser, demo ? "Broken Alliance" : "Four Horsemen", "map_large" );
         time.start();
         constexpr int repeats = 10;
         for ( int i = 0; i < repeats; ++i ) {
@@ -322,6 +323,7 @@ namespace
         CHECK( video->position() > video->length() / 2 );
         capture( window, "video" );
         // It stops at the end.
+        video->setPlaying( true ); // a short one may have ended already
         video->seek( video->length() - 0.1 );
         wait( 300 );
         CHECK( !video->isPlaying() && video->position() == video->length() );
@@ -429,8 +431,9 @@ int main( int argc, char ** argv )
 
     CHECK( window.openGameFolder( dir ) );
     testUnits( window );
-    testAssets( window );
-    testMaps( window, dir );
+    const bool demo = isDemo( dir.toStdString() );
+    testAssets( window, demo );
+    testMaps( window, dir, demo );
     testMedia( window );
     window.findChild<QTabWidget *>()->setCurrentWidget( window.sprites() );
     select( window, window.sprites(), "Units", "group" );

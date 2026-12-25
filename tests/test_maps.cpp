@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "check.h"
+#include "game_folder.h"
 #include "h2core/game_data.h"
 #include "h2core/map.h"
 #include "h2core/map_painter.h"
@@ -162,6 +163,7 @@ int main()
         const h2::GameData data( dir );
         const std::vector<h2::MapGroup> catalog = h2::mapCatalog( data );
         h2::SpriteCache sprites( data );
+        const bool demo = isDemo( dir );
         std::set<std::string> ids;
         for ( const h2::MapGroup & group : catalog ) {
             std::cout << "  " << group.title << ": " << group.maps.size() << '\n';
@@ -173,6 +175,9 @@ int main()
                     checkMap( map );
                     const h2::MapPainter painter( map, sprites );
                     for ( const std::string & missing : painter.missing() ) {
+                        if ( isMissingAsExpected( missing, demo, data.hasPriceOfLoyalty() ) ) {
+                            continue;
+                        }
                         std::cerr << map.id << ": missing " << missing << '\n';
                         ++failures;
                     }

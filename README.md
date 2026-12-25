@@ -11,6 +11,16 @@ Early stage. So far there is:
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the design and the plan.
 
+## Download
+
+Every push is built for Windows and Linux (x64). Open the latest successful run on the
+[Actions page](https://github.com/galfar/homam2-explorer/actions/workflows/build.yml) and download a ZIP file from its
+artifacts. This needs a GitHub account. Unpack it anywhere and start `h2explorer`.
+
+- **Windows**: everything needed is included.
+- **Linux**: made on Ubuntu 24.04, for that or anything newer. Qt and SDL come from the package manager:
+  `sudo apt install libqt6widgets6 libsdl2-2.0-0 libsdl2-mixer-2.0-0`
+
 ## Building
 
 Get the fheroes2 submodule first:
@@ -91,6 +101,9 @@ Add `--fheroes2` to `unit` or to the export of a unit to get the version correct
 
 The game folder is the one that contains `DATA`. Setting the `HOMM2_DIR` environment variable replaces `--data`,
 and also enables the tests that check against real game data. Game files are only read, never changed.
+
+The tests also work with the free demo of the game, which is what the automatic builds use.
+`external/fheroes2/script/demo` has scripts to download it.
 
 ## Exported units
 

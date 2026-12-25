@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "check.h"
+#include "game_folder.h"
 #include "h2core/asset.h"
 #include "h2core/game_data.h"
 #include "h2core/sprite_cache.h"
@@ -38,7 +39,7 @@ namespace
     }
 
     // Every picture must be complete at every animation step. Returns the number of assets.
-    size_t checkCatalog( const std::vector<h2::AssetGroup> & catalog, h2::SpriteCache & sprites, std::set<std::string> & ids )
+    size_t checkCatalog( const std::vector<h2::AssetGroup> & catalog, h2::SpriteCache & sprites, std::set<std::string> & ids, const bool isDemo )
     {
         size_t count = 0;
         for ( const h2::AssetGroup & group : catalog ) {
@@ -70,6 +71,9 @@ namespace
                         }
                     }
                     catch ( const std::exception & error ) {
+                        if ( isMissingAsExpected( error.what(), isDemo, true ) ) {
+                            continue;
+                        }
                         std::cerr << asset.id << ": " << error.what() << '\n';
                         ++failures;
                     }
@@ -93,6 +97,7 @@ int main()
     try {
         const h2::GameData data( dir );
         h2::SpriteCache sprites( data );
+        const bool demo = isDemo( dir );
 
         std::set<std::string> ids;
         for ( const h2::Unit & unit : h2::units() ) {
@@ -102,10 +107,10 @@ int main()
         // Made first, because the result must not depend on whether the engine of fheroes2 is already running.
         const std::vector<h2::AssetGroup> objects = h2::mapObjectCatalog( data );
         const std::vector<h2::AssetGroup> spells = h2::spellCatalog( data );
-        CHECK( checkCatalog( spells, sprites, ids ) == 65 );
+        CHECK( checkCatalog( spells, sprites, ids, demo ) == 65 );
         const std::vector<h2::AssetGroup> artifacts = h2::artifactCatalog( data );
-        CHECK( checkCatalog( artifacts, sprites, ids ) == ( data.hasPriceOfLoyalty() ? 99 : 82 ) );
-        const size_t objectCount = checkCatalog( objects, sprites, ids );
+        CHECK( checkCatalog( artifacts, sprites, ids, demo ) == ( data.hasPriceOfLoyalty() ? 99 : 82 ) );
+        const size_t objectCount = checkCatalog( objects, sprites, ids, demo );
         std::cout << "Map objects: " << objectCount << '\n';
         // Those without the expansion's files are left out.
         CHECK( objectCount == 1310 || ( !data.hasPriceOfLoyalty() && objectCount > 1000 ) );
