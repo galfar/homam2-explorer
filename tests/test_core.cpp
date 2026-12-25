@@ -1,5 +1,6 @@
 // Tests that need no game data.
 
+#include <algorithm>
 #include <cstdint>
 #include <exception>
 #include <filesystem>
@@ -16,7 +17,7 @@
 #include "h2core/unit.h"
 #include "h2core/sequence.h"
 #include "h2export/image_export.h"
-#include "h2export/unit_export.h"
+#include "h2export/media_export.h"
 
 namespace
 {
@@ -162,6 +163,20 @@ namespace
         const std::vector<char> bytes( ( std::istreambuf_iterator<char>( file ) ), std::istreambuf_iterator<char>() );
         CHECK( bytes.size() == 44 + 4 ); // padded to an even size
         CHECK( std::string( bytes.data(), 4 ) == "RIFF" && bytes[4] == 40 && std::string( bytes.data() + 36, 4 ) == "data" && bytes[40] == 3 );
+
+        const h2::Sound stereo{ 44100, std::vector<uint8_t>( 44100 * 2 ), 2, 16 };
+        CHECK( stereo.blockSize() == 4 && stereo.seconds() == 0.5 );
+        CHECK( h2::toWav( stereo )[22] == 2 && h2::toWav( stereo )[34] == 16 );
+    }
+
+    // What is not a video must give an error, not a crash.
+    void testBadVideos()
+    {
+        CHECK_THROWS( h2::Video{ std::vector<uint8_t>{} } );
+        CHECK_THROWS( h2::Video{ std::vector<uint8_t>( 1000, 0x55 ) } );
+        std::vector<uint8_t> bytes( 1000, 0xFF );
+        std::copy_n( "SMK2", 4, bytes.begin() );
+        CHECK_THROWS( h2::Video{ bytes } );
     }
 }
 
@@ -175,6 +190,7 @@ int main()
     testImages( dir );
     testSequences();
     testWav( dir );
+    testBadVideos();
 
     // A folder without game data, and one that does not exist.
     CHECK_THROWS( h2::GameData{ dir } );

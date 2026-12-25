@@ -24,6 +24,14 @@ add_library(h2app STATIC
   map_browser.h
   map_view.cpp
   map_view.h
+  media_browser.cpp
+  media_browser.h
+  media_picture.cpp
+  media_picture.h
+  media_view.cpp
+  media_view.h
+  music_player.cpp
+  music_player.h
   property_form.cpp
   property_form.h
   sound_player.cpp
@@ -38,7 +46,7 @@ add_library(h2app STATIC
   zoom_slider.h)
 
 target_include_directories(h2app PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(h2app PUBLIC h2core h2export Qt6::Widgets PRIVATE SDL2::SDL2 h2_warnings)
+target_link_libraries(h2app PUBLIC h2core h2export Qt6::Widgets PRIVATE SDL2::SDL2 SDL2_mixer::SDL2_mixer h2_warnings)
 
 add_executable(h2explorer WIN32 MACOSX_BUNDLE main.cpp)
 target_link_libraries(h2explorer PRIVATE h2app h2_warnings)

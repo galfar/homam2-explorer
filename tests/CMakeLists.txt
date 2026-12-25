@@ -23,6 +23,12 @@ add_dependencies(test_maps test_game_data)
 add_test(NAME maps COMMAND test_maps)
 set_tests_properties(maps PROPERTIES SKIP_RETURN_CODE 77)
 
+add_executable(test_media test_media.cpp)
+target_link_libraries(test_media PRIVATE h2core h2export h2_warnings)
+add_dependencies(test_media test_game_data)
+add_test(NAME media COMMAND test_media)
+set_tests_properties(media PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 180)
+
 add_test(NAME cli_unit COMMAND h2x unit phoenix)
 set_tests_properties(cli_unit PROPERTIES PASS_REGULAR_EXPRESSION "Phoenix \\(sorceress, level 6\\)")
 add_test(NAME cli_unknown_unit COMMAND h2x unit nonsense)

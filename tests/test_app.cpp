@@ -7,6 +7,7 @@
 #include <QComboBox>
 #include <QDir>
 #include <QElapsedTimer>
+#include <QEventLoop>
 #include <QFile>
 #include <QFileDialog>
 #include <QFileInfo>
@@ -37,6 +38,8 @@
 #include "main_window.h"
 #include "map_browser.h"
 #include "map_view.h"
+#include "media_browser.h"
+#include "media_view.h"
 #include "sound_player.h"
 #include "unit_browser.h"
 #include "unit_view.h"
@@ -265,6 +268,67 @@ namespace
         slider->setValue( 1 );
     }
 
+    // Lets the program run for some time.
+    void wait( const int ms )
+    {
+        QEventLoop loop;
+        QTimer::singleShot( ms, &loop, &QEventLoop::quit );
+        loop.exec();
+    }
+
+    void testMedia( MainWindow & window )
+    {
+        auto * tabs = window.findChild<QTabWidget *>();
+        QTemporaryDir dir( "test_app_export_XXXXXX" );
+        const QString path = QFileInfo( dir.path() ).absoluteFilePath();
+
+        tabs->setCurrentWidget( window.sounds() );
+        select( window, window.sounds(), "Spells", "sounds" );
+        select( window, window.sounds(), "Phoenix: attack", "sound" );
+        const MediaView * sound = window.sounds()->view();
+        CHECK( sound->isPlaying() );
+        wait( 300 );
+        CHECK( sound->position() > 0.2 && sound->position() < sound->length() );
+        exportTo( window.sounds(), path );
+        CHECK( QFile::exists( path + "/sound-phoeattk.wav" ) );
+
+        // Changing the tab ends the noise. No MIDI here, because Windows would really play it.
+        tabs->setCurrentWidget( window.music() );
+        CHECK( !sound->isPlaying() );
+        capture( window, "music" );
+        if ( QTreeWidgetItem * recorded = findItem( window.music()->tree(), "Recorded music" ) ) {
+            window.music()->tree()->setCurrentItem( recorded->child( 0 ) );
+            MediaView * music = window.music()->view();
+            CHECK( music->isPlaying() && music->length() > 10 );
+            music->seek( 5 );
+            wait( 200 );
+            CHECK( music->isPlaying() && music->position() > 5.1 && music->position() < 6 );
+            music->setPlaying( false );
+            const double paused = music->position();
+            wait( 50 );
+            CHECK( music->position() == paused );
+            capture( window, "track" );
+        }
+
+        tabs->setCurrentWidget( window.videos() );
+        capture( window, "videos" );
+        CHECK( window.videos()->tree()->topLevelItemCount() > 0 );
+        QTreeWidgetItem * group = window.videos()->tree()->topLevelItem( 0 );
+        window.videos()->tree()->setCurrentItem( group->child( 0 ) );
+        MediaView * video = window.videos()->view();
+        CHECK( video->isPlaying() );
+        video->seek( video->length() / 2 );
+        wait( 300 );
+        CHECK( video->position() > video->length() / 2 );
+        capture( window, "video" );
+        // It stops at the end.
+        video->seek( video->length() - 0.1 );
+        wait( 300 );
+        CHECK( !video->isPlaying() && video->position() == video->length() );
+        exportTo( window.videos(), path );
+        CHECK( !QDir( path ).entryList( { "video-*.avi" } ).isEmpty() );
+    }
+
     void testUnits( MainWindow & window )
     {
         UnitBrowser * browser = window.units();
@@ -367,6 +431,7 @@ int main( int argc, char ** argv )
     testUnits( window );
     testAssets( window );
     testMaps( window, dir );
+    testMedia( window );
     window.findChild<QTabWidget *>()->setCurrentWidget( window.sprites() );
     select( window, window.sprites(), "Units", "group" );
     select( window, window.sprites(), "Sorceress", "race" );

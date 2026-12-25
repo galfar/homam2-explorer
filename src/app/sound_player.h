@@ -15,11 +15,16 @@ public:
     SoundPlayer & operator=( const SoundPlayer & ) = delete;
 
     // Stops the previous sound and returns at once. Throws std::runtime_error if there is no usable audio device.
-    void play( const h2::Sound & sound );
+    void play( const h2::Sound & sound, double startSeconds = 0 );
 
-private:
+    void stop();
+
+    // Also frees the audio device. Some systems let only one player at a time have it.
     void close();
 
+private:
     uint32_t _device = 0;
     uint32_t _sampleRate = 0;
+    int _channels = 0;
+    int _bitsPerSample = 0;
 };

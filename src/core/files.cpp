@@ -37,13 +37,14 @@ namespace h2::detail
         return dir;
     }
 
-    std::vector<uint8_t> readBytes( const fs::path & path, const size_t maxSize )
+    std::vector<uint8_t> readBytes( const fs::path & path, const size_t maxSize, const uint64_t offset )
     {
         std::error_code ec;
         const uintmax_t fileSize = fs::file_size( path, ec );
         std::ifstream file( path, std::ios::binary );
-        std::vector<uint8_t> bytes( ec ? 0 : static_cast<size_t>( std::min<uintmax_t>( fileSize, maxSize ) ) );
-        if ( ec || !file.read( reinterpret_cast<char *>( bytes.data() ), static_cast<std::streamsize>( bytes.size() ) ) ) {
+        file.seekg( static_cast<std::streamoff>( offset ) );
+        std::vector<uint8_t> bytes( ec || offset > fileSize ? 0 : static_cast<size_t>( std::min<uintmax_t>( fileSize - offset, maxSize ) ) );
+        if ( ec || offset > fileSize || !file.read( reinterpret_cast<char *>( bytes.data() ), static_cast<std::streamsize>( bytes.size() ) ) ) {
             throw std::runtime_error( path.u8string() + ": cannot read the file" );
         }
         return bytes;

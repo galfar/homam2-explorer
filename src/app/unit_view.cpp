@@ -315,6 +315,7 @@ void UnitView::hideEvent( QHideEvent * event )
 {
     QWidget::hideEvent( event );
     _timer.stop();
+    _player.close();
 }
 
 void UnitView::fillStats()

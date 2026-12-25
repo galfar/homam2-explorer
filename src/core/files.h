@@ -14,6 +14,6 @@ namespace h2::detail
     // The folder with the files that come with this program.
     std::filesystem::path programDir();
 
-    // Reads a file, or only its first bytes. Throws std::runtime_error if that fails.
-    std::vector<uint8_t> readBytes( const std::filesystem::path & path, size_t maxSize = SIZE_MAX );
+    // Reads a file, or only a part of it. Throws std::runtime_error if that fails.
+    std::vector<uint8_t> readBytes( const std::filesystem::path & path, size_t maxSize = SIZE_MAX, uint64_t offset = 0 );
 }

@@ -6,7 +6,7 @@ It is built on the file format and game logic code of [fheroes2](https://github.
 Early stage. So far there is:
 
 - `h2explorer`, a GUI for units with their animations, stats and sounds, for spells, artifacts and map objects,
-  for maps, and for all sprites and terrain tiles
+  for maps, for sounds, music and videos, and for all sprites and terrain tiles
 - `h2x`, a command-line tool to list and export the same data
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the design and the plan.
@@ -64,6 +64,11 @@ The Maps tab lists the maps and campaign maps in the `MAPS` folder of the game, 
 Choose an object from the list to find it on the map, or click on the map to see what is there. Maps look as they do in
 the map editor, so random towns, heroes and monsters are not replaced by real ones. They are only animated at 100% or more.
 
+The Sounds, Music and Videos tabs play what you select. Music comes from the `MUSIC` folder, where the GOG release has
+recordings of the CD, and as MIDI from the game archives. MIDI can only play from the beginning, and outside of Windows and
+macOS it needs a sound font that SDL_mixer can find. Videos come from the `DATA` and `ANIM` folders and from `homm2.gog`,
+the CD image of the GOG release. "Small versions" are what the game showed on slow computers.
+
 ## Using h2x
 
 ```
@@ -76,6 +81,8 @@ h2x export chain-lightning --data "C:\Games\HoMM 2 Gold" --out spells
 h2x export PHOENIX.ICN --data "C:\Games\HoMM 2 Gold" --out sprites
 h2x maps --data "C:\Games\HoMM 2 Gold"
 h2x export BROKENA.MP2 --data "C:\Games\HoMM 2 Gold" --out maps
+h2x videos --data "C:\Games\HoMM 2 Gold"
+h2x export video-intro --data "C:\Games\HoMM 2 Gold" --out videos
 ```
 
 A map can also be the path of a file that is somewhere else.
@@ -108,6 +115,15 @@ Each map gets a folder with a picture of the whole map (PNG), a small overview w
 - `properties` has the players, the conditions for victory and defeat, timed events and rumors.
 - `objects` lists what heroes can interact with. `tile` is the position (x, y) counted from the top left corner, and the
   `properties` of an object are what the author of the map has set, such as the army of a town or the text of a sign.
+
+## Exported sounds, music and videos
+
+Each is a single file:
+
+- Sounds are WAV files.
+- Music from the archives is converted to MIDI. Recordings are copied as they are.
+- Videos are AVI files without any loss of quality. FFmpeg, VLC and mpv can play them, the players that come with Windows
+  usually cannot. To convert one: `ffmpeg -i video-intro.avi video-intro.mp4`
 
 ## License
 

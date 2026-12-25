@@ -35,6 +35,9 @@ add_library(fheroes2 STATIC
   ${FHEROES2_GAME_SOURCES}
   ${FHEROES2_SRC}/thirdparty/libsmacker/smacker.c)
 
+# Its assertions end debug builds when it cleans up after a damaged file, although it goes on correctly without them.
+set_source_files_properties(${FHEROES2_SRC}/thirdparty/libsmacker/smacker.c PROPERTIES COMPILE_DEFINITIONS NDEBUG)
+
 file(GLOB FHEROES2_GAME_DIRS LIST_DIRECTORIES true ${FHEROES2_SRC}/fheroes2/*)
 list(FILTER FHEROES2_GAME_DIRS EXCLUDE REGEX "\\.[a-z]+$")
 

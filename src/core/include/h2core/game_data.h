@@ -44,11 +44,24 @@ namespace h2
         uint32_t flightSpeed = 0; // pixels per flight cycle
     };
 
-    // Mono, 8 bits per sample, unsigned.
+    // Uncompressed sound. Samples are unsigned if they have 8 bits, or signed and little-endian if they have 16.
     struct Sound
     {
         uint32_t sampleRate = 0;
         std::vector<uint8_t> samples;
+        int channels = 1;
+        int bitsPerSample = 8;
+
+        // Bytes for one sample of all channels.
+        size_t blockSize() const
+        {
+            return static_cast<size_t>( channels ) * static_cast<size_t>( bitsPerSample ) / 8;
+        }
+
+        double seconds() const
+        {
+            return sampleRate == 0 ? 0 : static_cast<double>( samples.size() / blockSize() ) / sampleRate;
+        }
     };
 
     // An installed copy of the game.

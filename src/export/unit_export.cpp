@@ -1,4 +1,5 @@
 #include "h2export/unit_export.h"
+#include "h2export/media_export.h"
 
 #include <algorithm>
 #include <array>
@@ -69,37 +70,6 @@ namespace
 
 namespace h2
 {
-    void writeWav( const fs::path & path, const Sound & sound )
-    {
-        const auto size = static_cast<uint32_t>( sound.samples.size() );
-
-        std::vector<uint8_t> wav;
-        const auto text = [&wav]( const std::string_view value ) { wav.insert( wav.end(), value.begin(), value.end() ); };
-        const auto number = [&wav]( const uint32_t value, const int bytes ) {
-            for ( int i = 0; i < bytes; ++i ) {
-                wav.push_back( static_cast<uint8_t>( value >> ( 8 * i ) ) );
-            }
-        };
-
-        const uint32_t padding = size % 2; // chunks have an even size
-        text( "RIFF" );
-        number( 36 + size + padding, 4 );
-        text( "WAVEfmt " );
-        number( 16, 4 );
-        number( 1, 2 ); // PCM
-        number( 1, 2 ); // mono
-        number( sound.sampleRate, 4 );
-        number( sound.sampleRate, 4 ); // bytes per second
-        number( 1, 2 ); // bytes per sample
-        number( 8, 2 ); // bits per sample
-        text( "data" );
-        number( size, 4 );
-        wav.insert( wav.end(), sound.samples.begin(), sound.samples.end() );
-        wav.insert( wav.end(), padding, 0x80 );
-
-        detail::writeFile( path, wav.data(), wav.size() );
-    }
-
     fs::path exportUnit( const GameData & data, const Palette & palette, const Unit & unit, const Variant variant, const fs::path & dir )
     {
         const bool isOriginal = variant == Variant::Original;

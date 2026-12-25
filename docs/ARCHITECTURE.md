@@ -1,6 +1,6 @@
 # HoMaM2 Explorer: feasibility and architecture
 
-Status: milestone 0 is done except for a macOS build, milestones 1, 2, 4 and 5 are done. Milestone 3 has been postponed. The findings below are from 2026-12-25 and refer to fheroes2 `master` at `89bd46b`.
+Status: milestone 0 is done except for a macOS build, all others are done. The findings below are from 2026-12-25 and refer to fheroes2 `master` at `89bd46b`.
 The submodule is pinned to release 1.1.18.
 
 ## Verdict
@@ -42,7 +42,13 @@ Milestone 5 loads all 149 maps of the GOG release and the 13 of fheroes2. Every 
 fheroes2's own map editor, in a temporary program that is not part of this repository: **all 162 pictures were identical
 to ours, pixel by pixel**. That comparison covered one animation step per map, a different one for most of them.
 
-**Not tested yet:** macOS builds, and Qt 6.12 on Linux.
+Milestone 3 decodes all 180 videos of the GOG release, 174 of them from its CD image. All were exported and compared with
+FFmpeg's own decoder for the original files: **every picture and every sound sample was identical**
+(leaving out the extra last frame that some videos have for looping). About 3,400 damaged
+videos were decoded with AddressSanitizer without a memory error.
+
+**Not tested yet:** macOS builds, Qt 6.12 on Linux, and how music and sounds sound (the players were only checked
+silently).
 Linux was tested on Ubuntu 22.04 (GCC 11, Qt 6.2, SDL2 2.0.20, SDL2_mixer 2.0.4), including the game data checks. The exports
 of all 162 maps, pictures and JSON, have the same contents as on Windows.
 
@@ -58,8 +64,8 @@ of all 162 maps, pictures and JSON, have the same contents as on Windows.
 | Spells, artifacts | C++ tables | `spell/`, `resource/artifact*` | Direct |
 | Map objects | C++ tables | `maps/map_object_info` | Direct |
 | Sounds | 82M (8-bit mono PCM, 22050 Hz) | `agg/m82` | Add a WAV header |
-| Music | XMI | `Music::Xmi2Mid` | Converts to MIDI |
-| Video | SMK | `engine/smk_decoder` | Direct |
+| Music | XMI | `Music::Xmi2Mid` | Converts to MIDI, which SDL_mixer plays |
+| Video | SMK | `thirdparty/libsmacker` | Direct. `engine/smk_decoder` can only read from a path |
 | Maps | FH2M | `Maps::Map_Format::loadMap` | Direct |
 | Maps | MP2, MX2 | `MP2::loadTile`, `MP2::loadAddon` | Tiles only. `World::LoadMapMP2` starts a game: it replaces random objects and fills the global `World` |
 | Map rendering | | `maps_tiles_render` | **Our own.** Upstream's needs the game's UI objects and the global `World` |
@@ -121,7 +127,7 @@ tables and lists.
 ```mermaid
 flowchart TD
     GUI["app: Qt 6 Widgets GUI"] --> CORE
-    GUI --> EXP["h2export: PNG, JSON, WAV, MIDI"]
+    GUI --> EXP["h2export: PNG, JSON, WAV, MIDI, AVI"]
     CLI["cli: h2x"] --> EXP
     CLI --> CORE
     EXP --> CORE["h2core: adapter, plain C++ types"]
@@ -176,6 +182,7 @@ fill the tree and provide the view.
 | Units | `UnitBrowser` | `h2::units()`, with a viewer for animations, stats and sounds |
 | Spells, Artifacts, Map objects | `AssetBrowser` | An `h2::Asset` catalog |
 | Maps | `MapBrowser` | `h2::mapCatalog()`, with a viewer that draws the visible part of a map |
+| Sounds, Music, Videos | `MediaBrowser` | An `h2::MediaGroup` catalog, with one player for all three |
 | Sprites, Tiles | `ImageBrowser` | Files of the archives. The game has no grouping of its own, so `h2core/catalog.h` derives one from file names |
 
 An `h2::Asset` has an ID, a name, a description, a list of named properties, and pictures. The GUI, the JSON export and
@@ -203,6 +210,22 @@ The GUI draws only the visible part, which takes a few milliseconds. Zoomed out 
 
 Not shown: the moving water and lava, which the game does by changing the palette. Texts are read as Windows-1252, since
 the files do not say which character set they use. Maps in Polish or Russian, for example, will have wrong letters.
+
+### Sounds, music and videos
+
+An `h2::MediaFile` says where a file is: on its own, in an archive or in the CD image. `homm2.gog` of the GOG release is such
+an image (raw sectors of 2352 bytes, ISO 9660) and has all campaign videos, so `h2core` reads it directly. The titles of units'
+and spells' sounds and of music come from fheroes2's tables. Videos have none, so theirs are derived from file names.
+
+`MediaView` plays all three. Its clock is the time since playing started. SDL plays sounds, SDL_mixer plays music.
+The audio device is freed when a tab is hidden, because some systems let only one player have it.
+
+- **vcpkg's SDL2_mixer cannot play MIDI, MP3 or FLAC.** `cmake/vcpkg-ports` has a copy of the port that can. Update it
+  together with the `builtin-baseline`.
+- **libsmacker trusts its input.** It ends the program or writes past its buffers if sizes in a file are wrong, so `h2::Video`
+  checks all of them first.
+- **Narration is stored as video** with black pictures of 20 x 20 pixels, one per second. These are shown as a waveform.
+- **Export** uses AVI with ZMBV, a lossless format for pictures with a palette. It needs only zlib, which is linked anyway.
 
 ### Unit export
 

@@ -1,0 +1,85 @@
+# The port of vcpkg 2026.10.16 with one change: it also builds the decoders for MIDI (by the operating system), MP3 and
+# FLAC that come with SDL_mixer or the system. The original port leaves them out, and with them all of the game's own music.
+vcpkg_from_github(
+    OUT_SOURCE_PATH SOURCE_PATH
+    REPO libsdl-org/SDL_mixer
+    REF "release-${VERSION}"
+    SHA512 4c2ba587a89721e060472b65e8a846ed3012121b4de7a2952704dab5df5f9e5d828a4105a7eb9b2fd65158ea9264e8b53eb689b87cb7f098452c2ab959a25a06
+    PATCHES 
+        fix-pkg-prefix.patch
+)
+
+vcpkg_check_features(
+    OUT_FEATURE_OPTIONS FEATURE_OPTIONS
+    FEATURES
+        fluidsynth SDL2MIXER_MIDI_FLUIDSYNTH
+        libflac SDL2MIXER_FLAC_LIBFLAC
+        libmodplug SDL2MIXER_MOD
+        libmodplug SDL2MIXER_MOD_MODPLUG
+        mpg123 SDL2MIXER_MP3_MPG123
+        timidity SDL2MIXER_MIDI_TIMIDITY
+        wavpack SDL2MIXER_WAVPACK
+        wavpack SDL2MIXER_WAVPACK_DSD
+        opusfile SDL2MIXER_OPUS
+)
+
+set(NATIVE_MIDI OFF)
+if((VCPKG_TARGET_IS_WINDOWS AND NOT VCPKG_TARGET_IS_UWP) OR VCPKG_TARGET_IS_OSX)
+    set(NATIVE_MIDI ON)
+endif()
+
+if(NATIVE_MIDI OR "fluidsynth" IN_LIST FEATURES OR "timidity" IN_LIST FEATURES)
+    list(APPEND FEATURE_OPTIONS "-DSDL2MIXER_MIDI=ON")
+else()
+    list(APPEND FEATURE_OPTIONS "-DSDL2MIXER_MIDI=OFF")
+endif()
+
+if("fluidsynth" IN_LIST FEATURES)
+    vcpkg_find_acquire_program(PKGCONFIG)
+    list(APPEND EXTRA_OPTIONS "-DPKG_CONFIG_EXECUTABLE=${PKGCONFIG}")
+endif()
+
+string(COMPARE EQUAL "${VCPKG_LIBRARY_LINKAGE}" "dynamic" BUILD_SHARED)
+
+vcpkg_cmake_configure(
+    SOURCE_PATH "${SOURCE_PATH}"
+    OPTIONS
+        ${FEATURE_OPTIONS}
+        ${EXTRA_OPTIONS}
+        -DSDL2MIXER_VENDORED=OFF
+        -DSDL2MIXER_SAMPLES=OFF
+        -DSDL2MIXER_DEPS_SHARED=OFF
+        -DSDL2MIXER_OPUS_SHARED=OFF
+        -DSDL2MIXER_VORBIS_VORBISFILE_SHARED=OFF
+        -DSDL2MIXER_VORBIS="VORBISFILE"
+        -DSDL2MIXER_FLAC=ON
+        -DSDL2MIXER_FLAC_DRFLAC=ON
+        -DSDL2MIXER_MIDI_NATIVE=${NATIVE_MIDI}
+        -DSDL2MIXER_MP3=ON
+        -DSDL2MIXER_MP3_MINIMP3=ON
+        -DSDL2MIXER_MOD_XMP_SHARED=${BUILD_SHARED}
+)
+
+vcpkg_cmake_install()
+vcpkg_copy_pdbs()
+vcpkg_cmake_config_fixup(
+    PACKAGE_NAME "SDL2_mixer"
+    CONFIG_PATH "lib/cmake/SDL2_mixer"
+)
+vcpkg_fixup_pkgconfig()
+
+set(debug_libname "SDL2_mixerd")
+if(VCPKG_LIBRARY_LINKAGE STREQUAL "static" AND VCPKG_TARGET_IS_WINDOWS AND NOT VCPKG_TARGET_IS_MINGW)
+    vcpkg_replace_string("${CURRENT_PACKAGES_DIR}/lib/pkgconfig/SDL2_mixer.pc" "-lSDL2_mixer" "-lSDL2_mixer-static")
+    set(debug_libname "SDL2_mixer-staticd")
+endif()
+
+if(NOT VCPKG_BUILD_TYPE)
+    vcpkg_replace_string("${CURRENT_PACKAGES_DIR}/debug/lib/pkgconfig/SDL2_mixer.pc" "-lSDL2_mixer" "-l${debug_libname}")
+endif()
+
+file(REMOVE_RECURSE "${CURRENT_PACKAGES_DIR}/debug/include")
+file(REMOVE_RECURSE "${CURRENT_PACKAGES_DIR}/debug/share")
+
+file(INSTALL "${CMAKE_CURRENT_LIST_DIR}/usage" DESTINATION "${CURRENT_PACKAGES_DIR}/share/${PORT}")
+vcpkg_install_copyright(FILE_LIST "${SOURCE_PATH}/LICENSE.txt")

@@ -8,6 +8,7 @@ class AssetBrowser;
 class ImageBrowser;
 class ImageStore;
 class MapBrowser;
+class MediaBrowser;
 class QAction;
 class QStackedWidget;
 class QTabWidget;
@@ -49,6 +50,21 @@ public:
         return _maps;
     }
 
+    MediaBrowser * sounds() const
+    {
+        return _sounds;
+    }
+
+    MediaBrowser * music() const
+    {
+        return _music;
+    }
+
+    MediaBrowser * videos() const
+    {
+        return _videos;
+    }
+
     ImageBrowser * sprites() const
     {
         return _sprites;
@@ -70,6 +86,9 @@ private:
     AssetBrowser * _artifacts;
     AssetBrowser * _mapObjects;
     MapBrowser * _maps;
+    MediaBrowser * _sounds;
+    MediaBrowser * _music;
+    MediaBrowser * _videos;
     ImageBrowser * _sprites;
     ImageBrowser * _tiles;
     QAction * _export;

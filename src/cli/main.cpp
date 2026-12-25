@@ -12,11 +12,13 @@
 #include "h2core/asset.h"
 #include "h2core/game_data.h"
 #include "h2core/map.h"
+#include "h2core/media.h"
 #include "h2core/sprite_cache.h"
 #include "h2core/unit.h"
 #include "h2export/asset_export.h"
 #include "h2export/image_export.h"
 #include "h2export/map_export.h"
+#include "h2export/media_export.h"
 #include "h2export/unit_export.h"
 
 namespace
@@ -30,13 +32,17 @@ Usage:
   h2x artifacts [--data DIR] List artifacts
   h2x objects [--data DIR]   List objects of the adventure map
   h2x maps [--data DIR]      List maps
+  h2x sounds [--data DIR]    List sounds
+  h2x music [--data DIR]     List music
+  h2x videos [--data DIR]    List videos
   h2x files [--data DIR]     List the files in the game archives
   h2x export NAME [--data DIR] [--out DIR]
                              Save a unit as sprite sheet, JSON and WAV files, a spell, artifact
                              or map object as PNG and JSON files, a map (its file name, or the
                              path of any other map file) as PNG and JSON files, or the images
                              of an ICN, TIL or BMP file as PNG, in a new folder inside the
-                             --out folder (default: current)
+                             --out folder (default: current). Sounds are saved as WAV, videos
+                             as AVI, and music as MIDI or as it is, directly in that folder
 
 With --fheroes2, 'unit' and 'export' use a unit's sprites and animations as corrected by fheroes2.
 
@@ -175,6 +181,15 @@ The HOMM2_DIR environment variable is used if --data is not given.
             return;
         }
 
+        for ( const auto & makeCatalog : { h2::soundCatalog, h2::musicCatalog, h2::videoCatalog } ) {
+            const std::vector<h2::MediaGroup> catalog = makeCatalog( data );
+            // Titles are left out, because a spell and its sound have the same.
+            if ( const h2::MediaFile * file = h2::findMedia( catalog, name ); file != nullptr && ( name.find( '.' ) != std::string::npos || file->id == name ) ) {
+                std::cout << "Saved " << file->title << " to " << h2::exportMedia( *file, outDir ).string() << '\n';
+                return;
+            }
+        }
+
         // Unlike all other names, file names have an extension.
         if ( name.find( '.' ) == std::string::npos ) {
             for ( const auto & makeCatalog : { h2::spellCatalog, h2::artifactCatalog, h2::mapObjectCatalog } ) {
@@ -185,7 +200,7 @@ The HOMM2_DIR environment variable is used if --data is not given.
                     return;
                 }
             }
-            throw std::runtime_error( "Nothing named '" + name + "', see 'h2x units', 'spells', 'artifacts' and 'objects'" );
+            throw std::runtime_error( "Nothing named '" + name + "', see 'h2x units', 'spells', 'artifacts', 'objects', 'maps', 'sounds', 'music' and 'videos'" );
         }
 
         const size_t count = h2::exportImages( data, data.palette(), name, outDir );
@@ -209,6 +224,16 @@ The HOMM2_DIR environment variable is used if --data is not given.
             for ( const h2::MapFile & map : group.maps ) {
                 std::cout << "  " << std::left << std::setw( 28 ) << map.path.filename().u8string() << std::right << std::setw( 3 ) << map.size << "  " << map.name
                           << '\n';
+            }
+        }
+    }
+
+    void listMedia( const std::vector<h2::MediaGroup> & catalog )
+    {
+        for ( const h2::MediaGroup & group : catalog ) {
+            std::cout << group.title << ": " << group.files.size() << '\n';
+            for ( const h2::MediaFile & file : group.files ) {
+                std::cout << "  " << std::left << std::setw( 24 ) << file.id << std::setw( 16 ) << file.file << file.title << '\n';
             }
         }
     }
@@ -272,6 +297,15 @@ The HOMM2_DIR environment variable is used if --data is not given.
         }
         else if ( command == "maps" && positional.size() == 1 ) {
             listMaps( h2::mapCatalog( openGameData( gameDir ) ) );
+        }
+        else if ( command == "sounds" && positional.size() == 1 ) {
+            listMedia( h2::soundCatalog( openGameData( gameDir ) ) );
+        }
+        else if ( command == "music" && positional.size() == 1 ) {
+            listMedia( h2::musicCatalog( openGameData( gameDir ) ) );
+        }
+        else if ( command == "videos" && positional.size() == 1 ) {
+            listMedia( h2::videoCatalog( openGameData( gameDir ) ) );
         }
         else if ( command == "files" && positional.size() == 1 ) {
             listFiles( gameDir );

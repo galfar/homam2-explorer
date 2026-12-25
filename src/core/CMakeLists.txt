@@ -6,6 +6,7 @@ add_library(h2core STATIC
   include/h2core/image.h
   include/h2core/map.h
   include/h2core/map_painter.h
+  include/h2core/media.h
   include/h2core/sequence.h
   include/h2core/sprite_cache.h
   include/h2core/unit.h
@@ -13,6 +14,7 @@ add_library(h2core STATIC
   artifact.cpp
   asset.cpp
   catalog.cpp
+  cd_image.cpp
   files.cpp
   game_data.cpp
   image_decoder.cpp
@@ -22,11 +24,14 @@ add_library(h2core STATIC
   map_mp2.cpp
   map_object.cpp
   map_painter.cpp
+  media.cpp
+  music.cpp
   picture.cpp
   sequence.cpp
   spell.cpp
   sprite_cache.cpp
-  unit.cpp)
+  unit.cpp
+  video.cpp)
 
 target_include_directories(h2core PUBLIC include)
 

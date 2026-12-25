@@ -19,9 +19,11 @@
 #include "h2core/asset.h"
 #include "h2core/catalog.h"
 #include "h2core/map.h"
+#include "h2core/media.h"
 #include "image_browser.h"
 #include "image_store.h"
 #include "map_browser.h"
+#include "media_browser.h"
 #include "unit_browser.h"
 
 MainWindow::MainWindow( QWidget * parent )
@@ -33,6 +35,9 @@ MainWindow::MainWindow( QWidget * parent )
     , _artifacts( new AssetBrowser )
     , _mapObjects( new AssetBrowser )
     , _maps( new MapBrowser )
+    , _sounds( new MediaBrowser )
+    , _music( new MediaBrowser )
+    , _videos( new MediaBrowser )
     , _sprites( new ImageBrowser )
     , _tiles( new ImageBrowser )
 {
@@ -52,6 +57,9 @@ MainWindow::MainWindow( QWidget * parent )
     _tabs->addTab( _artifacts, tr( "Artifacts" ) );
     _tabs->addTab( _mapObjects, tr( "Map objects" ) );
     _tabs->addTab( _maps, tr( "Maps" ) );
+    _tabs->addTab( _sounds, tr( "Sounds" ) );
+    _tabs->addTab( _music, tr( "Music" ) );
+    _tabs->addTab( _videos, tr( "Videos" ) );
     _tabs->addTab( _sprites, tr( "Sprites" ) );
     _tabs->addTab( _tiles, tr( "Tiles" ) );
     _pages->addWidget( start );
@@ -80,6 +88,9 @@ bool MainWindow::openGameFolder( const QString & dir )
         std::vector<h2::AssetGroup> artifacts = h2::artifactCatalog( store->data() );
         std::vector<h2::AssetGroup> mapObjects = h2::mapObjectCatalog( store->data() );
         std::vector<h2::MapGroup> maps = h2::mapCatalog( store->data() );
+        std::vector<h2::MediaGroup> sounds = h2::soundCatalog( store->data() );
+        std::vector<h2::MediaGroup> music = h2::musicCatalog( store->data() );
+        std::vector<h2::MediaGroup> videos = h2::videoCatalog( store->data() );
         const h2::ImageGroup sprites = h2::spriteCatalog( store->data() );
         const h2::ImageGroup tiles = h2::tileCatalog( store->data() );
 
@@ -89,6 +100,9 @@ bool MainWindow::openGameFolder( const QString & dir )
         _artifacts->setContents( store.get(), std::move( artifacts ) );
         _mapObjects->setContents( store.get(), std::move( mapObjects ) );
         _maps->setContents( store.get(), std::move( maps ) );
+        _sounds->setContents( std::move( sounds ) );
+        _music->setContents( std::move( music ) );
+        _videos->setContents( std::move( videos ) );
         _sprites->setContents( store.get(), sprites );
         _tiles->setContents( store.get(), tiles );
         _store = std::move( store );
