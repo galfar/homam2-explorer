@@ -37,12 +37,17 @@ download runtime-x86_64 \
   $github/AppImage/type2-runtime/releases/download/20251108/runtime-x86_64 \
   2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d
 
-# AppImageLauncher, where it is installed, takes over the start of all AppImages and breaks this. It knows them by three
-# bytes in the header, so run copies without those.
+# AppImageLauncher, where it is installed, takes over the start of all AppImages. Its last stable version (2.2) cannot start
+# those with a current runtime. It knows AppImages by three bytes in the header, which nothing else needs to start them.
+hide_from_launcher() {
+  printf '\0\0\0' | dd of="$1" bs=1 seek=8 conv=notrunc status=none
+}
+
+# The tools have to run too. The downloads stay as they are because of the checksums.
 mkdir -p "$tools/bin"
 for name in linuxdeploy-x86_64.AppImage linuxdeploy-plugin-qt-x86_64.AppImage; do
   cp "$tools/$name" "$tools/bin/"
-  printf '\0\0\0' | dd of="$tools/bin/$name" bs=1 seek=8 conv=notrunc status=none
+  hide_from_launcher "$tools/bin/$name"
   chmod +x "$tools/bin/$name"
 done
 
@@ -84,4 +89,5 @@ cd "$build"
   --executable "$appdir/usr/bin/h2explorer" --executable "$appdir/usr/bin/h2x" --library "$jack" \
   --desktop-file "$source/packaging/linux/homam2-explorer.desktop" \
   --icon-file "$source/src/app/icon.png" --icon-filename homam2-explorer
+hide_from_launcher "$output"
 echo "Made $output"

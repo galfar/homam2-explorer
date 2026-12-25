@@ -277,6 +277,10 @@ Notes on the AppImage, which `packaging/linux/build-appimage.sh` makes with `lin
 - `libjack` is added too. `linuxdeploy` leaves it out because most systems have it, but FluidSynth does not load without it.
 - MIDI uses the included sound font TimGM6mb, unless `SDL_SOUNDFONTS` is set.
 - With `h2x` as the first argument it starts the command line program.
+- The three bytes that mark a file as an AppImage are removed at the end. AppImageLauncher 2.2, the last stable version, takes
+  over the start of marked files and fails with the current runtime. The old runtime would work with it, but needs
+  `libfuse2`, which newer systems do not install. The price: AppImage tools do not recognize the file.
+  Starting it from a terminal and from file managers works with AppImageLauncher installed (tried on Ubuntu 22.04).
 - All tools have fixed versions and checksums. When updating them, also update the checksums.
 
 ## Risks

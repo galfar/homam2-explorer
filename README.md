@@ -21,6 +21,7 @@ artifacts. This needs a GitHub account. Unpack a ZIP file anywhere and start `h2
 - **Linux, AppImage**: one file with everything included, for Ubuntu 22.04 and other systems of that age or newer. Make it
   executable (`chmod +x homam2-explorer-linux-x64.AppImage`) and start it. With `h2x` as the first argument it is the
   command line program: `./homam2-explorer-linux-x64.AppImage h2x unit phoenix`.
+  If AppImageLauncher opens and says "Not an AppImage", start the file from a terminal instead.
 - **Linux, ZIP**: smaller, for the same systems. Qt and SDL come from the package manager:
   `sudo apt install libqt6widgets6 qt6-qpa-plugins libsdl2-2.0-0 libsdl2-mixer-2.0-0`
 
