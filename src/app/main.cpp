@@ -1,4 +1,5 @@
 #include <QApplication>
+#include <QCommandLineParser>
 #include <QDebug>
 #include <QDir>
 #include <QElapsedTimer>
@@ -8,6 +9,7 @@
 
 #include "log_file.h"
 #include "main_window.h"
+#include "timing.h"
 
 namespace
 {
@@ -46,7 +48,6 @@ namespace
     }
 }
 
-// The game folder can be given as an argument or in HOMM2_DIR. Otherwise the last one used is opened.
 int main( int argc, char ** argv )
 {
     QApplication app( argc, argv );
@@ -61,14 +62,26 @@ int main( int argc, char ** argv )
     // Wayland takes the icon from the desktop file with this name.
     QApplication::setDesktopFileName( "homam2-explorer" );
 
+    QCommandLineParser arguments;
+    arguments.addHelpOption();
+    arguments.addVersionOption();
+    arguments.addPositionalArgument( "folder", "The game folder. Without it, HOMM2_DIR or the last one used is opened.", "[folder]" );
+    const QCommandLineOption timings( "timings", "Write detailed timings to the log file." );
+    arguments.addOption( timings );
+    arguments.process( app );
+    if ( arguments.isSet( timings ) ) {
+        QLoggingCategory::setFilterRules( QString( timingLog().categoryName() ) + ".debug=true" );
+    }
+
     const LogFile log( LogFile::defaultPath() );
     QElapsedTimer time;
     time.start();
     logStart();
-    const QString dir = findGameFolder( app.arguments().value( 1 ) );
+    const QString dir = findGameFolder( arguments.positionalArguments().value( 0 ) );
 
     MainWindow window;
     window.show();
+    logWhenPainted( &window, "Start", time );
     if ( !dir.isEmpty() ) {
         window.openGameFolder( dir );
     }

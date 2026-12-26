@@ -14,6 +14,7 @@
 #include <QPushButton>
 #include <QSettings>
 #include <QStackedWidget>
+#include <QTabBar>
 #include <QTabWidget>
 #include <QVBoxLayout>
 
@@ -26,7 +27,19 @@
 #include "image_store.h"
 #include "map_browser.h"
 #include "media_browser.h"
+#include "timing.h"
 #include "unit_browser.h"
+
+namespace
+{
+    // Calls a function and logs how long it takes.
+    template <typename Function>
+    auto timed( const char * step, const Function & function, const int line = __builtin_LINE() )
+    {
+        const StepTiming timing( step, 1, __FILE__, line );
+        return function();
+    }
+}
 
 MainWindow::MainWindow( QWidget * parent )
     : QMainWindow( parent )
@@ -78,6 +91,20 @@ MainWindow::MainWindow( QWidget * parent )
     file->addAction( tr( "&Quit" ), this, &QWidget::close )->setShortcut( QKeySequence::Quit );
 
     connect( startButton, &QPushButton::clicked, this, &MainWindow::chooseGameFolder );
+
+    // A click is known before the tab changes, so that the time to lay it out counts too.
+    connect( _tabs, &QTabWidget::tabBarClicked, this, [this]( const int index ) {
+        if ( index >= 0 && index != _tabs->currentIndex() ) {
+            _tabTimer.start();
+        }
+    } );
+    connect( _tabs, &QTabWidget::currentChanged, this, [this]( const int index ) {
+        if ( !_tabTimer.isValid() ) {
+            _tabTimer.start();
+        }
+        logWhenPainted( this, "Show tab " + _tabs->tabText( index ), _tabTimer );
+        _tabTimer.invalidate();
+    } );
 }
 
 MainWindow::~MainWindow() = default;
@@ -87,17 +114,18 @@ bool MainWindow::openGameFolder( const QString & dir )
     QElapsedTimer time;
     time.start();
     try {
-        auto store = std::make_unique<ImageStore>( dir );
-        std::vector<h2::AssetGroup> spells = h2::spellCatalog( store->data() );
-        std::vector<h2::AssetGroup> artifacts = h2::artifactCatalog( store->data() );
-        std::vector<h2::AssetGroup> mapObjects = h2::mapObjectCatalog( store->data() );
-        std::vector<h2::MapGroup> maps = h2::mapCatalog( store->data() );
-        std::vector<h2::MediaGroup> sounds = h2::soundCatalog( store->data() );
-        std::vector<h2::MediaGroup> music = h2::musicCatalog( store->data() );
-        std::vector<h2::MediaGroup> videos = h2::videoCatalog( store->data() );
-        const h2::ImageGroup sprites = h2::spriteCatalog( store->data() );
-        const h2::ImageGroup tiles = h2::tileCatalog( store->data() );
+        auto store = timed( "Open the archives", [&]() { return std::make_unique<ImageStore>( dir ); } );
+        std::vector<h2::AssetGroup> spells = timed( "List spells", [&]() { return h2::spellCatalog( store->data() ); } );
+        std::vector<h2::AssetGroup> artifacts = timed( "List artifacts", [&]() { return h2::artifactCatalog( store->data() ); } );
+        std::vector<h2::AssetGroup> mapObjects = timed( "List map objects", [&]() { return h2::mapObjectCatalog( store->data() ); } );
+        std::vector<h2::MapGroup> maps = timed( "List maps", [&]() { return h2::mapCatalog( store->data() ); } );
+        std::vector<h2::MediaGroup> sounds = timed( "List sounds", [&]() { return h2::soundCatalog( store->data() ); } );
+        std::vector<h2::MediaGroup> music = timed( "List music", [&]() { return h2::musicCatalog( store->data() ); } );
+        std::vector<h2::MediaGroup> videos = timed( "List videos", [&]() { return h2::videoCatalog( store->data() ); } );
+        const h2::ImageGroup sprites = timed( "List sprites", [&]() { return h2::spriteCatalog( store->data() ); } );
+        const h2::ImageGroup tiles = timed( "List tiles", [&]() { return h2::tileCatalog( store->data() ); } );
 
+        const StepTiming timing( "Fill the tabs" );
         // The old store has to stay alive until no browser uses it.
         _units->setStore( store.get() );
         _spells->setContents( store.get(), std::move( spells ) );
@@ -117,7 +145,7 @@ bool MainWindow::openGameFolder( const QString & dir )
         return false;
     }
 
-    qInfo().noquote() << "Opened the game folder" << QDir::toNativeSeparators( dir ) << "in" << time.elapsed() << "ms, The Price of Loyalty:"
+    qInfo().noquote() << "Opened the game folder" << QDir::toNativeSeparators( dir ) << "in" << elapsedText( time ) + ", The Price of Loyalty:"
                       << ( _store->data().hasPriceOfLoyalty() ? "yes" : "no" );
     _pages->setCurrentWidget( _tabs );
     _export->setEnabled( true );

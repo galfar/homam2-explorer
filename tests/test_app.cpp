@@ -50,6 +50,7 @@
 #include "media_browser.h"
 #include "media_view.h"
 #include "sound_player.h"
+#include "timing.h"
 #include "unit_browser.h"
 #include "unit_view.h"
 
@@ -142,25 +143,38 @@ namespace
         }
     }
 
+    QString readText( const QString & name )
+    {
+        QFile file( name );
+        return file.open( QIODevice::ReadOnly | QIODevice::Text ) ? QString::fromUtf8( file.readAll() ) : QString{};
+    }
+
+    // Only debug builds log the place in the code.
+    QString place( const int line )
+    {
+#ifdef QT_NO_DEBUG
+        Q_UNUSED( line );
+        return {};
+#else
+        return QString( " (test_app.cpp:%1)" ).arg( line );
+#endif
+    }
+
     void testLog()
     {
         const QTemporaryDir dir( "test_app_log_XXXXXX" );
         const QString path = dir.path() + "/logs/test.log";
-        const auto read = []( const QString & name ) {
-            QFile file( name );
-            return file.open( QIODevice::ReadOnly | QIODevice::Text ) ? QString::fromUtf8( file.readAll() ) : QString{};
-        };
         {
             const LogFile log( path );
             qInfo() << "first";
-            CHECK( read( path ).endsWith( " info    first\n" ) ); // written at once
+            CHECK( readText( path ).endsWith( " info    first" + place( __LINE__ - 1 ) + "\n" ) ); // written at once
         }
         qInfo() << "not logged";
         {
             const LogFile log( path );
-            qWarning() << "second";
+            qWarning() << "second %1"; // must not be taken for a place to fill in
         }
-        CHECK( read( path ).count( '\n' ) == 2 && read( path ).endsWith( " warning second\n" ) );
+        CHECK( readText( path ).count( '\n' ) == 2 && readText( path ).endsWith( " warning second %1" + place( __LINE__ - 2 ) + "\n" ) );
 
         // A large file makes room for a new one.
         QFile file( path );
@@ -171,7 +185,31 @@ namespace
             const LogFile log( path );
             qInfo() << "third";
         }
-        CHECK( read( path ).count( '\n' ) == 1 && read( path + ".old" ).contains( "first" ) );
+        CHECK( readText( path ).count( '\n' ) == 1 && readText( path + ".old" ).contains( "first" ) );
+    }
+
+    void testTimings( MainWindow & window )
+    {
+        const QTemporaryDir dir( "test_app_log_XXXXXX" );
+        const QString path = dir.path() + "/test.log";
+        {
+            QLoggingCategory::setFilterRules( "timing.debug=false" );
+            const LogFile log( path );
+            auto * tabs = window.findChild<QTabWidget *>();
+            tabs->setCurrentWidget( window.units() );
+            QApplication::processEvents();
+            tabs->setCurrentWidget( window.maps() );
+            QApplication::processEvents();
+        }
+        CHECK( readText( path ).count( "Show tab Maps: " ) == 1 && !readText( path ).contains( "Draw the overview" ) );
+        {
+            QLoggingCategory::setFilterRules( "timing.debug=true" );
+            const LogFile log( path );
+            { const StepTiming slow( "Slow step", 0 ); }
+            { const StepTiming fast( "Fast step", 1000 ); }
+            CHECK( readText( path ).contains( " debug     Slow step: " ) && !readText( path ).contains( "Fast step" ) );
+        }
+        QLoggingCategory::setFilterRules( {} );
     }
 
     // What has been painted step by step must look like a view that is painted at once.
@@ -329,7 +367,8 @@ namespace
                 CHECK( images.at( static_cast<size_t>( image.toInt() ) ).size() == images.at( static_cast<size_t>( sprite["images"].toArray()[0].toInt() ) ).size() );
             }
             drawSprite( images.at( static_cast<size_t>( sprite["images"].toArray()[0].toInt() ) ), { position[0].toInt(), position[1].toInt() } );
-            hasTown = hasTown || json["objects"].toArray()[sprite["object"].toInt( -1 )].toObject()["group"].toString() == "Towns";
+            // Decorations belong to no object. at() is safe for that, unlike [].
+            hasTown = hasTown || json["objects"].toArray().at( sprite["object"].toInt( -1 ) ).toObject()["group"].toString() == "Towns";
         }
         CHECK( hasTown );
         compare( drawn, shade );
@@ -676,6 +715,12 @@ int main( int argc, char ** argv )
     }
 
     CHECK( window.openGameFolder( dir ) );
+    testTimings( window );
+
+    // Shows how long everything below takes.
+    QFile::remove( "test_app.log" );
+    QLoggingCategory::setFilterRules( "timing.debug=true" );
+    const LogFile log( "test_app.log" );
     testUnits( window );
     const bool demo = isDemo( dir.toStdString() );
     testAssets( window, demo );

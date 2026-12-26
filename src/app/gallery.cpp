@@ -6,6 +6,8 @@
 #include <QStyledItemDelegate>
 #include <QWheelEvent>
 
+#include "timing.h"
+
 namespace
 {
     constexpr int margin = 6;
@@ -125,6 +127,13 @@ void Gallery::setZoom( const int percent )
     if ( topItem.row() > 0 ) {
         scrollTo( topItem, QAbstractItemView::PositionAtTop );
     }
+}
+
+void Gallery::paintEvent( QPaintEvent * event )
+{
+    // Loads the images that are seen for the first time.
+    const StepTiming timing( "Paint the gallery", 20 );
+    QListView::paintEvent( event );
 }
 
 void Gallery::wheelEvent( QWheelEvent * event )

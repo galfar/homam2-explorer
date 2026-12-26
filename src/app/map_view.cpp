@@ -25,6 +25,7 @@
 #include "image_store.h"
 #include "image_view.h"
 #include "property_form.h"
+#include "timing.h"
 
 namespace
 {
@@ -103,6 +104,7 @@ public:
 
     void paint( QPainter * painter, const QStyleOptionGraphicsItem * option, QWidget * /* widget */ ) override
     {
+        const StepTiming timing( "Paint the map", 20 );
         const double factor = option->levelOfDetailFromTransform( painter->worldTransform() );
         if ( factor < 1 ) {
             painter->setRenderHint( QPainter::SmoothPixmapTransform );
@@ -128,6 +130,7 @@ private:
             return it->second;
         }
 
+        const StepTiming timing( QString( "Shrink the map to 1/%1" ).arg( divisor ) );
         const int side = _painter.size() / divisor;
         QImage image( side, side, QImage::Format_RGB32 );
         if ( divisor > 2 ) {
@@ -241,8 +244,16 @@ void MapView::openMap( ImageStore & store, const h2::MapFile & file )
     _title->setText( QString::fromStdString( file.name ) );
 
     try {
-        auto map = std::make_unique<const h2::Map>( h2::loadMap( file.path ) );
-        auto item = std::make_unique<MapItem>( store, *map );
+        std::unique_ptr<const h2::Map> map;
+        std::unique_ptr<MapItem> item;
+        {
+            const StepTiming timing( "Load the map" );
+            map = std::make_unique<const h2::Map>( h2::loadMap( file.path ) );
+        }
+        {
+            const StepTiming timing( "Prepare to draw the map" );
+            item = std::make_unique<MapItem>( store, *map );
+        }
         _map = std::move( map );
         _item = item.release();
     }
@@ -290,6 +301,7 @@ void MapView::showDetails( const h2::Map & map )
     _description->setVisible( !map.description.empty() );
     fillForm( _properties, shownProperties( map ), "\n" );
 
+    const StepTiming timing( "List the objects of the map" );
     std::map<QString, QTreeWidgetItem *> groups;
     for ( size_t i = 0; i < map.objects.size(); ++i ) {
         const h2::MapObject & object = map.objects[i];

@@ -21,6 +21,7 @@
 #include "image_view.h"
 #include "media_picture.h"
 #include "property_form.h"
+#include "timing.h"
 
 namespace
 {
@@ -136,6 +137,7 @@ void MediaView::open( const h2::MediaFile & file )
 
 void MediaView::load( const h2::MediaFile & file )
 {
+    const StepTiming timing( "Load " + QString::fromStdString( file.file ) );
     std::vector<h2::Property> details = { { "File", file.file }, { "Stored in", QDir::toNativeSeparators( QString::fromStdString( file.path.u8string() ) ).toStdString() } };
 
     switch ( file.kind ) {
@@ -211,6 +213,7 @@ void MediaView::seek( const double seconds )
 
 void MediaView::startAt( const double seconds )
 {
+    const StepTiming timing( "Start to play" );
     try {
         if ( _isMusic ) {
             _musicPlayer.play( seconds );

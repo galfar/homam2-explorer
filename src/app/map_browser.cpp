@@ -11,6 +11,7 @@
 #include "h2export/map_export.h"
 #include "image_store.h"
 #include "map_view.h"
+#include "timing.h"
 
 namespace
 {
@@ -20,6 +21,7 @@ namespace
         return [path = file.path, palette, isDrawn = false, image = QImage{}]() mutable {
             if ( !isDrawn ) {
                 isDrawn = true;
+                const StepTiming timing( "Draw the overview of " + QString::fromStdString( path.filename().u8string() ) );
                 try {
                     const h2::Map map = h2::loadMap( path );
                     // The largest maps have 144 tiles. All others are enlarged to the same size.

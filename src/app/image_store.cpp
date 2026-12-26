@@ -6,6 +6,8 @@
 #include <QFileInfo>
 #include <QList>
 
+#include "timing.h"
+
 namespace
 {
     constexpr int cacheSizeKiB = 256 * 1024;
@@ -40,6 +42,7 @@ const ImageStore::Entry & ImageStore::entry( const QString & file )
         return *cached;
     }
 
+    const StepTiming timing( "Load " + file );
     auto frames = std::make_shared<Frames>();
     auto created = std::make_unique<Entry>();
     qsizetype bytes = 0;

@@ -72,6 +72,7 @@ Settings are stored in `%APPDATA%\galfar.github.io\HoMaM2 Explorer.ini` on Windo
 
 If something goes wrong, look into the log file. It is `%LOCALAPPDATA%\galfar.github.io\HoMaM2 Explorer\h2explorer.log` on
 Windows and `~/.local/share/galfar.github.io/HoMaM2 Explorer/h2explorer.log` on Linux.
+It also has the times that opening, showing and exporting things took. Start with `--timings` to see their single steps too.
 
 Select a group or file in the tree to see everything inside it, and double-click a picture to open it.
 Zoom with the slider or Ctrl + mouse wheel. Ctrl+E exports the selection, the last export folder is remembered.

@@ -20,6 +20,7 @@
 #include <QVBoxLayout>
 
 #include "image_view.h"
+#include "timing.h"
 
 namespace
 {
@@ -175,6 +176,7 @@ void UnitView::load()
 
 void UnitView::loadVariant( const h2::Variant variant )
 {
+    const StepTiming timing( "Load " + QString::fromStdString( _unit->name ) );
     const std::vector<h2::Image> images = _store->data().unitSprites( *_unit, variant );
     const h2::UnitAnimations animations = _store->data().unitAnimations( *_unit, variant );
 

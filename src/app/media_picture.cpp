@@ -8,6 +8,7 @@
 #include <QPainter>
 
 #include "image_store.h"
+#include "timing.h"
 
 namespace
 {
@@ -92,6 +93,7 @@ std::function<QImage()> mediaPictureLoader( const h2::MediaFile & file )
     return [file, isMade = false, image = QImage{}]() mutable {
         if ( !isMade ) {
             isMade = true;
+            const StepTiming timing( "Draw the picture of " + QString::fromStdString( file.file ) );
             try {
                 image = makePicture( file );
             }

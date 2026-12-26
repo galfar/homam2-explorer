@@ -2,6 +2,7 @@
 
 #include <memory>
 
+#include <QElapsedTimer>
 #include <QMainWindow>
 
 class AssetBrowser;
@@ -92,4 +93,5 @@ private:
     ImageBrowser * _sprites;
     ImageBrowser * _tiles;
     QAction * _export;
+    QElapsedTimer _tabTimer; // valid between a click on a tab and the change
 };

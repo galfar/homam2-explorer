@@ -38,6 +38,8 @@ add_library(h2app STATIC
   property_form.h
   sound_player.cpp
   sound_player.h
+  timing.cpp
+  timing.h
   tree_filter.cpp
   tree_filter.h
   unit_browser.cpp

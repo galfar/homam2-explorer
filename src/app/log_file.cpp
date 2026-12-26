@@ -42,7 +42,9 @@ namespace
             const QMutexLocker lock( &mutex );
             if ( file != nullptr ) {
                 const QString time = QDateTime::currentDateTime().toString( "yyyy-MM-dd HH:mm:ss.zzz" );
-                file->write( QString( "%1 %2 %3\n" ).arg( time, QLatin1String( levelName( type ) ), message ).toUtf8() );
+                // Only debug builds know the place in the code.
+                const QString place = context.file == nullptr ? QString{} : QString( " (%1:%2)" ).arg( QFileInfo( context.file ).fileName() ).arg( context.line );
+                file->write( QString( time + ' ' + QLatin1String( levelName( type ) ) + ' ' + message + place + '\n' ).toUtf8() );
                 // Otherwise the last messages before a crash would be lost.
                 file->flush();
             }

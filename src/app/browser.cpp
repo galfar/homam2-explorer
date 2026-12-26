@@ -9,6 +9,7 @@
 #include <QStackedWidget>
 #include <QVBoxLayout>
 
+#include "timing.h"
 #include "tree_filter.h"
 #include "zoom_slider.h"
 
@@ -54,7 +55,15 @@ Browser::Browser( QWidget * view, ImageView * image, const int treeWidth, QWidge
     auto * layout = new QVBoxLayout( this );
     layout->addWidget( splitter );
 
-    connect( _tree, &QTreeWidget::currentItemChanged, this, [this]( QTreeWidgetItem * item ) { showItem( item ); } );
+    connect( _tree, &QTreeWidget::currentItemChanged, this, [this]( QTreeWidgetItem * item ) {
+        QElapsedTimer timer;
+        timer.start();
+        showItem( item );
+        // Lists are filled while their tab is hidden.
+        if ( item != nullptr && isVisible() ) {
+            logWhenPainted( this, "Show " + item->text( 0 ), timer );
+        }
+    } );
     connect( _filter, &QLineEdit::textChanged, this, &Browser::applyFilter );
     connect( _gallery, &Gallery::activated, this, [this]( const QModelIndex & index ) { openGalleryItem( index.row() ); } );
 }
@@ -97,6 +106,7 @@ void Browser::clearFilter()
 
 void Browser::applyFilter( const QString & text )
 {
+    const StepTiming timing( "Filter by " + text );
     filterTree( _tree, text, GroupItem, SubgroupItem );
 
     // The gallery shows the same items as the tree.
