@@ -9,8 +9,11 @@ add_library(h2export STATIC
   image_export.cpp
   json_writer.h
   map_export.cpp
+  map_sheets.cpp
+  map_sheets.h
   media_export.cpp
   property_json.h
+  tiled_map.cpp
   unit_export.cpp)
 
 target_include_directories(h2export PUBLIC include)

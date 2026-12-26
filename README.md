@@ -130,11 +130,28 @@ Each gets a folder with its pictures (PNG) and a JSON file with its texts and pr
 
 ## Exported maps
 
-Each map gets a folder with a picture of the whole map (PNG), a small overview with one pixel for each tile, and a JSON file:
+Each map gets a folder with a picture of the whole map (PNG), a small overview with one pixel for each tile, and all that
+another program needs to draw the map: a JSON file and two pictures, one with the terrain and one with all sprites.
+
+The `.tmj` file is the same map for [Tiled](https://www.mapeditor.org) 1.9 or newer, and for game engines that read its
+format including tiles that are parts of a larger picture. The hidden layer "Places" has the `objects` described below.
+
+The JSON file:
 
 - `properties` has the players, the conditions for victory and defeat, timed events and rumors.
 - `objects` lists what heroes can interact with. `tile` is the position (x, y) counted from the top left corner, and the
   `properties` of an object are what the author of the map has set, such as the army of a town or the text of a sign.
+- `terrain` has a row for each row of the map. `tiles` are the numbers of the pictures on the `sheet`, which has `columns`
+  pictures of `tileSize` pixels in each row. `mirrored` is 1 for left to right, 2 for top to bottom and 3 for both.
+- `sprites` go on top of the terrain. `images` lists where each picture is on the `sheet` (x, y, width, height), and `placed`
+  where they go. Draw them from first to last, then everything is in front of what it should cover.
+  - `position` is the top left corner on the map in pixels.
+  - `images` are numbers in the list above. Moving sprites have several, `stepMs` is the time between them.
+  - `object` is the number of the object in `objects` that the sprite belongs to, counted from 0. Mountains, trees and other
+    decorations have none.
+
+Shadows are translucent black. The game picks other colors from its palette instead, so shaded places look slightly
+different from the picture of the whole map. Moving water is not included.
 
 ## Exported sounds, music and videos
 

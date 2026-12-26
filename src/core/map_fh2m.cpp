@@ -292,6 +292,7 @@ namespace h2::detail
             const MP2::MapObjectType type = Maps::getObjectsByGroup( object.group )[object.index].objectType;
             if ( MP2::isOffGameActionObject( type ) ) {
                 map.objects.push_back( makeObject( object, type, format, *tiles ) );
+                map.objects.back().uid = object.uid;
             }
             if ( type == MP2::OBJ_ABANDONED_MINE ) {
                 tiles->hauntedTiles.push_back( static_cast<size_t>( object.y ) * static_cast<size_t>( map.size ) + static_cast<size_t>( object.x ) );

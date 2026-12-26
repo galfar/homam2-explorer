@@ -27,6 +27,7 @@
 #include <QTabWidget>
 #include <QTemporaryDir>
 #include <QTimer>
+#include <QTransform>
 #include <QTreeWidget>
 
 #include "asset_browser.h"
@@ -179,6 +180,108 @@ namespace
         CHECK( QDir( path ).entryList( QDir::Dirs | QDir::NoDotAndDotDot ).size() == 1 + ( demo ? 11 : 13 ) );
     }
 
+    // A program that knows nothing about the game must be able to draw an exported map. 'id' is also the name of the folder.
+    void checkMapExport( const QString & dir, const QString & id )
+    {
+        const auto load = [&dir]( const QString & name ) {
+            const QImage image( dir + "/" + name );
+            CHECK( !image.isNull() );
+            return image.convertToFormat( QImage::Format_ARGB32 );
+        };
+        const auto parse = [&dir]( const QString & name ) {
+            QFile file( dir + "/" + name );
+            CHECK( file.open( QIODevice::ReadOnly ) );
+            return QJsonDocument::fromJson( file.readAll() ).object();
+        };
+        const auto rectOf = []( const int number, const int columns ) { return QRect( number % columns * 32, number / columns * 32, 32, 32 ); };
+        const auto mirror = []( const QImage & image, const bool x, const bool y ) { return image.transformed( QTransform::fromScale( x ? -1 : 1, y ? -1 : 1 ) ); };
+
+        const QImage expected = load( id + ".png" ).convertToFormat( QImage::Format_RGB32 );
+        // Where the last sprite is translucent, colors only come close.
+        const auto compare = [&expected]( const QImage & drawn, const QImage & shade ) {
+            size_t wrong = 0;
+            for ( int y = 0; y < expected.height(); ++y ) {
+                for ( int x = 0; x < expected.width(); ++x ) {
+                    wrong += qAlpha( shade.pixel( x, y ) ) == 0 && drawn.pixel( x, y ) != expected.pixel( x, y ) ? 1 : 0;
+                }
+            }
+            CHECK( wrong == 0 );
+        };
+        QImage drawn( expected.size(), QImage::Format_RGB32 );
+        QImage shade( expected.size(), QImage::Format_ARGB32 );
+        const auto drawSprite = [&drawn, &shade]( const QImage & sprite, const QPoint & position ) {
+            QPainter( &drawn ).drawImage( position, sprite );
+            for ( int y = 0; y < sprite.height(); ++y ) {
+                for ( int x = 0; x < sprite.width(); ++x ) {
+                    if ( const int alpha = qAlpha( sprite.pixel( x, y ) ); alpha != 0 ) {
+                        shade.setPixel( position + QPoint( x, y ), alpha == 255 ? 0 : 0xFFFFFFFF );
+                    }
+                }
+            }
+        };
+
+        const QJsonObject json = parse( id + ".json" );
+        const QJsonObject terrain = json["terrain"].toObject();
+        const QImage tiles = load( terrain["sheet"].toString() );
+        const QJsonArray rows = terrain["tiles"].toArray();
+        shade.fill( 0 );
+        for ( int y = 0; y < rows.size(); ++y ) {
+            for ( int x = 0; x < rows.size(); ++x ) {
+                const int mirrored = terrain["mirrored"].toArray()[y].toArray()[x].toInt();
+                const QImage tile = tiles.copy( rectOf( rows[y].toArray()[x].toInt(), terrain["columns"].toInt() ) );
+                QPainter( &drawn ).drawImage( x * 32, y * 32, mirror( tile, ( mirrored & 1 ) != 0, ( mirrored & 2 ) != 0 ) );
+            }
+        }
+        const QJsonObject sprites = json["sprites"].toObject();
+        const QImage sheet = load( sprites["sheet"].toString() );
+        std::vector<QImage> images;
+        for ( const auto & value : sprites["images"].toArray() ) {
+            const QJsonArray rect = value.toArray();
+            images.push_back( sheet.copy( rect[0].toInt(), rect[1].toInt(), rect[2].toInt(), rect[3].toInt() ) );
+        }
+        bool hasTown = false;
+        for ( const auto & value : sprites["placed"].toArray() ) {
+            const QJsonObject sprite = value.toObject();
+            const QJsonArray position = sprite["position"].toArray();
+            for ( const auto & image : sprite["images"].toArray() ) {
+                CHECK( images.at( static_cast<size_t>( image.toInt() ) ).size() == images.at( static_cast<size_t>( sprite["images"].toArray()[0].toInt() ) ).size() );
+            }
+            drawSprite( images.at( static_cast<size_t>( sprite["images"].toArray()[0].toInt() ) ), { position[0].toInt(), position[1].toInt() } );
+            hasTown = hasTown || json["objects"].toArray()[sprite["object"].toInt( -1 )].toObject()["group"].toString() == "Towns";
+        }
+        CHECK( hasTown );
+        compare( drawn, shade );
+
+        // The same for the file for Tiled.
+        const QJsonObject tiled = parse( id + ".tmj" );
+        const QJsonObject ground = tiled["tilesets"].toArray()[0].toObject();
+        const QJsonObject others = tiled["tilesets"].toArray()[1].toObject();
+        CHECK( ground["image"] == terrain["sheet"] );
+        drawn.fill( 0 );
+        shade.fill( 0 );
+        for ( const auto & value : tiled["layers"].toArray() ) {
+            const QJsonObject layer = value.toObject();
+            const QJsonArray data = layer["data"].toArray();
+            for ( int i = 0; i < data.size(); ++i ) {
+                const auto number = static_cast<uint32_t>( data[i].toDouble() );
+                const QImage tile = tiles.copy( rectOf( static_cast<int>( number & 0x0FFFFFFF ) - 1, ground["columns"].toInt() ) );
+                QPainter( &drawn ).drawImage( i % rows.size() * 32, i / rows.size() * 32, mirror( tile, ( number & 0x80000000 ) != 0, ( number & 0x40000000 ) != 0 ) );
+            }
+            if ( !layer["visible"].toBool() ) {
+                CHECK( layer["objects"].toArray().size() == json["objects"].toArray().size() );
+                continue;
+            }
+            for ( const auto & item : layer["objects"].toArray() ) {
+                const QJsonObject object = item.toObject();
+                const QJsonObject tile = others["tiles"].toArray()[object["gid"].toInt() - others["firstgid"].toInt()].toObject();
+                CHECK( tile["width"] == object["width"] && tile["height"] == object["height"] );
+                drawSprite( sheet.copy( tile["x"].toInt(), tile["y"].toInt(), tile["width"].toInt(), tile["height"].toInt() ),
+                            { object["x"].toInt(), object["y"].toInt() - object["height"].toInt() } );
+            }
+        }
+        compare( drawn, shade );
+    }
+
     void testMaps( MainWindow & window, const QString & gameDir, const bool demo )
     {
         MapBrowser * browser = window.maps();
@@ -198,6 +301,7 @@ namespace
         exportTo( browser, path );
         const QImage exported( path + "/brokena-mp2/brokena-mp2.png" );
         CHECK( exported.size() == QSize( 72 * 32, 72 * 32 ) );
+        checkMapExport( path + "/brokena-mp2", "brokena-mp2" );
         ImageStore store( gameDir );
         MapView still;
         still.setAttribute( Qt::WA_DontShowOnScreen );

@@ -540,6 +540,10 @@ namespace h2::detail
             MapObject object = makeObject( tiles->tiles[i], infos[i] );
             object.x = static_cast<int>( i ) % map.size;
             object.y = static_cast<int>( i ) / map.size;
+            // Events are invisible, so whatever is there belongs to something else.
+            if ( const MapPart * main = mainPart( tiles->tiles[i] ); main != nullptr && infos[i].type != MP2::OBJ_EVENT ) {
+                object.uid = main->uid;
+            }
             if ( MP2::doesObjectNeedExtendedMetadata( infos[i].type ) ) {
                 objectOfBlock.emplace( infos[i].value, map.objects.size() );
             }

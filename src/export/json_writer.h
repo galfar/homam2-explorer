@@ -18,6 +18,13 @@ namespace h2::detail
             begin( key, '{' );
         }
 
+        // For long lists of small objects, each takes only one line.
+        void beginLineObject( const std::string_view key = {} )
+        {
+            begin( key, '{' );
+            _lineDepth = _depth;
+        }
+
         void endObject()
         {
             end( '}' );
@@ -43,15 +50,17 @@ namespace h2::detail
         void value( const std::string_view key, const Number number )
         {
             startItem( key );
-            _text += std::to_string( number );
+            appendNumber( number );
         }
 
-        void value( const std::string_view key, const std::vector<int> & numbers )
+        template <typename Number, typename = std::enable_if_t<std::is_arithmetic_v<Number>>>
+        void value( const std::string_view key, const std::vector<Number> & numbers )
         {
             startItem( key );
             _text += '[';
             for ( size_t i = 0; i < numbers.size(); ++i ) {
-                _text += ( i == 0 ? "" : ", " ) + std::to_string( numbers[i] );
+                _text += i == 0 ? "" : ", ";
+                appendNumber( numbers[i] );
             }
             _text += ']';
         }
@@ -76,6 +85,9 @@ namespace h2::detail
             if ( !_isFirst ) {
                 newLine();
             }
+            if ( _depth < _lineDepth ) {
+                _lineDepth = 0;
+            }
             _text += bracket;
             _isFirst = false;
             if ( _depth == 0 ) {
@@ -98,8 +110,23 @@ namespace h2::detail
             }
         }
 
+        template <typename Number>
+        void appendNumber( const Number number )
+        {
+            if constexpr ( std::is_same_v<Number, bool> ) {
+                _text += number ? "true" : "false";
+            }
+            else {
+                _text += std::to_string( number );
+            }
+        }
+
         void newLine()
         {
+            if ( _lineDepth != 0 ) {
+                _text += ' ';
+                return;
+            }
             _text += '\n';
             _text.append( _depth * 2, ' ' );
         }
@@ -126,6 +153,7 @@ namespace h2::detail
 
         std::string _text;
         size_t _depth = 0;
+        size_t _lineDepth = 0; // of the object that takes one line, 0 if there is none
         bool _isFirst = true;
     };
 }

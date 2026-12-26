@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <filesystem>
 #include <memory>
 #include <string>
@@ -40,6 +41,7 @@ namespace h2
         int x = 0; // in tiles
         int y = 0;
         std::vector<Property> properties; // what the author has set, such as the text of a sign
+        uint32_t uid = 0; // its sprites have the same number, 0 if it has none
     };
 
     // The state of a map as its author has saved it: random objects are not replaced by real ones.

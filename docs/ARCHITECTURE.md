@@ -227,6 +227,15 @@ The audio device is freed when a tab is hidden, because some systems let only on
 - **Narration is stored as video** with black pictures of 20 x 20 pixels, one per second. These are shown as a waveform.
 - **Export** uses AVI with ZMBV, a lossless format for pictures with a palette. It needs only zlib, which is linked anyway.
 
+### Map export
+
+`MapPainter::scene()` takes the map apart into pictures and places, in the order in which `MapPainter` draws them. All rules of
+the game are applied there: tall sprites are already split where something is in front of them, and all pictures of an
+animation have the same size. The JSON file and the one for Tiled are both written from that.
+
+Tests rebuild an exported map from each of the two files. Outside of shadows it must be the same as the picture of the whole
+map, pixel by pixel. Tiled 1.12 draws the same as our own reader for three maps, among them the largest of the game.
+
 ### Unit export
 
 A folder with a sprite sheet, WAV files and one JSON file. Animations refer to frames by index (shortened example):

@@ -2,7 +2,10 @@
 
 #include <algorithm>
 #include <array>
+#include <cstdlib>
+#include <map>
 #include <stdexcept>
+#include <string>
 #include <utility>
 
 #include "h2core/asset.h"
@@ -31,7 +34,71 @@ namespace
         const std::vector<Image> * frames = nullptr;
         Pixels pixels = Pixels::All;
         Rect clip; // the part of the map that it may cover
+        uint32_t uid = 0; // of the object that it belongs to
+        MapScene::Layer layer = MapScene::Layer::Ground;
     };
+
+    // Draws all animation steps of an item in the same size, without the empty border. Returns nothing if it is invisible.
+    std::vector<Image> cutOut( const Item & item, Rect & area )
+    {
+        const int steps = std::max( 1, static_cast<int>( item.part.animation.size() ) );
+        area = { item.clip.right, item.clip.bottom, item.clip.left, item.clip.top };
+        for ( int step = 0; step < steps; ++step ) {
+            for ( const Image * image : imagesOf( item.part, *item.frames, step ) ) {
+                const Rect rect = placement( item.part, *image );
+                area = { std::min( area.left, rect.left ), std::min( area.top, rect.top ), std::max( area.right, rect.right ), std::max( area.bottom, rect.bottom ) };
+            }
+        }
+        area = { std::max( area.left, item.clip.left ), std::max( area.top, item.clip.top ), std::min( area.right, item.clip.right ),
+                 std::min( area.bottom, item.clip.bottom ) };
+        if ( area.left >= area.right || area.top >= area.bottom ) {
+            return {};
+        }
+
+        std::vector<Image> images;
+        Rect visible{ area.right, area.bottom, area.left, area.top };
+        for ( int step = 0; step < steps; ++step ) {
+            Image image;
+            image.width = area.right - area.left;
+            image.height = area.bottom - area.top;
+            image.pixels.resize( static_cast<size_t>( image.width ) * static_cast<size_t>( image.height ) );
+            image.transform.resize( image.pixels.size(), 1 );
+            for ( const Image * source : imagesOf( item.part, *item.frames, step ) ) {
+                if ( !source->pixels.empty() ) {
+                    const Rect rect = placement( item.part, *source );
+                    detail::draw( *source, image, rect.left - area.left, rect.top - area.top, item.part.mirrored, item.pixels );
+                }
+            }
+            for ( size_t i = 0; i < image.transform.size(); ++i ) {
+                if ( image.transform[i] != 1 ) {
+                    const int x = area.left + static_cast<int>( i ) % image.width;
+                    const int y = area.top + static_cast<int>( i ) / image.width;
+                    visible = { std::min( visible.left, x ), std::min( visible.top, y ), std::max( visible.right, x + 1 ), std::max( visible.bottom, y + 1 ) };
+                }
+            }
+            images.push_back( std::move( image ) );
+        }
+        if ( visible.left >= visible.right ) {
+            return {};
+        }
+
+        for ( Image & image : images ) {
+            Image cropped;
+            cropped.width = visible.right - visible.left;
+            cropped.height = visible.bottom - visible.top;
+            for ( int y = visible.top; y < visible.bottom; ++y ) {
+                const auto begin = static_cast<std::ptrdiff_t>( y - area.top ) * image.width + visible.left - area.left;
+                cropped.pixels.insert( cropped.pixels.end(), image.pixels.begin() + begin, image.pixels.begin() + begin + cropped.width );
+                cropped.transform.insert( cropped.transform.end(), image.transform.begin() + begin, image.transform.begin() + begin + cropped.width );
+            }
+            image = std::move( cropped );
+        }
+        if ( std::all_of( images.begin(), images.end(), [&images]( const Image & image ) { return image == images.front(); } ) ) {
+            images.resize( 1 );
+        }
+        area = visible;
+        return images;
+    }
 
     std::vector<uint8_t> flip( const Image & image, const bool horizontally, const bool vertically )
     {
@@ -66,13 +133,16 @@ namespace
                 addGround( tile, x, y, Maps::BACKGROUND_LAYER );
             } );
             addLarge( Band::Below );
+            _layer = MapScene::Layer::Shadows;
             forEachTile( [this]( const MapTile & tile, const int x, const int y ) { addGround( tile, x, y, Maps::SHADOW_LAYER ); } );
             for ( const Item & shadow : _shadows ) {
                 add( shadow );
             }
+            _layer = MapScene::Layer::Objects;
             forEachTile( [this]( const MapTile & tile, const int x, const int y ) { addGround( tile, x, y, Maps::OBJECT_LAYER ); } );
             addLarge( Band::Own );
 
+            _layer = MapScene::Layer::Above;
             // What is taller than two tiles also covers the upper parts of heroes and monsters.
             forEachTile( [this]( const MapTile & tile, const int x, const int y ) { addTop( tile, x, y, false ); } );
             addLarge( Band::Above );
@@ -136,19 +206,19 @@ namespace
                     continue;
                 }
                 if ( part.icnType == MP2::OBJ_ICN_TYPE_MINIHERO ) {
-                    _large.push_back( { { heroPart( part.icnIndex, x, y ), nullptr, Pixels::All, _wholeMap }, x, y } );
+                    _large.push_back( { { heroPart( part.icnIndex, x, y ), nullptr, Pixels::All, _wholeMap, part.uid }, x, y } );
                 }
                 else if ( part.icnType == MP2::OBJ_ICN_TYPE_BOAT32 ) {
-                    _shadows.push_back( { boatShadowPart( part.icnIndex, x, y ), nullptr, Pixels::All, _wholeMap } );
-                    _large.push_back( { { boatPart( part.icnIndex, x, y ), nullptr, Pixels::All, _wholeMap }, x, y } );
+                    _shadows.push_back( { boatShadowPart( part.icnIndex, x, y ), nullptr, Pixels::All, _wholeMap, part.uid } );
+                    _large.push_back( { { boatPart( part.icnIndex, x, y ), nullptr, Pixels::All, _wholeMap, part.uid }, x, y } );
                 }
                 else {
                     PicturePart monster = monsterPart( part.icnIndex + 1, x, y );
                     // Neighbors do not move in step.
                     std::vector<int> & frames = monster.animation;
                     std::rotate( frames.begin(), frames.begin() + tileX * tileY % static_cast<int>( frames.size() ), frames.end() );
-                    _shadows.push_back( { monster, nullptr, Pixels::OnlyShadow, _wholeMap } );
-                    _large.push_back( { { std::move( monster ), nullptr, Pixels::WithoutShadow, _wholeMap }, x, y } );
+                    _shadows.push_back( { monster, nullptr, Pixels::OnlyShadow, _wholeMap, part.uid } );
+                    _large.push_back( { { std::move( monster ), nullptr, Pixels::WithoutShadow, _wholeMap, part.uid }, x, y } );
                 }
             }
         }
@@ -186,7 +256,7 @@ namespace
             }
             PicturePart picture = objectPart( part.icnType, part.icnIndex, x * tileSize, y * tileSize );
             picture.animation = objectAnimation( part.icnType, part.icnIndex );
-            add( { std::move( picture ), nullptr, Pixels::All, _wholeMap } );
+            add( { std::move( picture ), nullptr, Pixels::All, _wholeMap, part.uid } );
         }
 
         void addGround( const MapTile & tile, const int x, const int y, const Maps::ObjectLayerType layer )
@@ -221,6 +291,7 @@ namespace
         void add( Item item )
         {
             try {
+                item.layer = _layer;
                 item.frames = &_sprites.load( item.part.file, Variant::Fheroes2 );
                 // Fails if a frame does not exist.
                 for ( int step = 0; step < std::max( 1, static_cast<int>( item.part.animation.size() ) ); ++step ) {
@@ -242,6 +313,7 @@ namespace
         std::vector<Item> _items;
         std::vector<Large> _large;
         std::vector<Item> _shadows;
+        MapScene::Layer _layer = MapScene::Layer::Ground;
     };
 }
 
@@ -252,6 +324,29 @@ namespace h2
         std::shared_ptr<const MapTiles> tiles;
         std::array<std::vector<Image>, 4> terrain; // as stored, and mirrored in the three possible ways
         std::vector<Item> items;
+        struct Object
+        {
+            int index; // in Map::objects
+            int x;
+            int y;
+        };
+        std::map<uint32_t, std::vector<Object>> objects; // by uid, which for example all tiles of a whirlpool share
+
+        // Returns -1 if the item does not belong to an object.
+        int objectOf( const Item & item ) const
+        {
+            const auto it = objects.find( item.uid );
+            if ( it == objects.end() ) {
+                return -1;
+            }
+            const auto distance = [&item]( const Object & object ) {
+                return std::abs( object.x * tileSize - item.part.x ) + std::abs( object.y * tileSize - item.part.y );
+            };
+            return std::min_element( it->second.begin(), it->second.end(),
+                                     [&distance]( const Object & a, const Object & b ) { return distance( a ) < distance( b ); } )
+                ->index;
+        }
+
         std::vector<std::string> missing;
     };
 
@@ -270,6 +365,12 @@ namespace h2
         }
 
         contents->items = Composer( *map.tiles, sprites, contents->missing ).compose();
+        for ( size_t i = 0; i < map.objects.size(); ++i ) {
+            const MapObject & object = map.objects[i];
+            if ( object.uid != 0 ) {
+                contents->objects[object.uid].push_back( { static_cast<int>( i ), object.x, object.y } );
+            }
+        }
         _contents = std::move( contents );
     }
 
@@ -321,5 +422,41 @@ namespace h2
             }
         }
         return image;
+    }
+
+    MapScene MapPainter::scene() const
+    {
+        MapScene scene;
+        scene.terrain = _contents->terrain.front();
+        for ( const MapTile & tile : _contents->tiles->tiles ) {
+            scene.tiles.push_back( { tile.terrainIndex, ( tile.terrainFlags & 2 ) != 0, ( tile.terrainFlags & 1 ) != 0 } );
+        }
+
+        // Most sprites are used many times.
+        std::map<std::string, int> known;
+        for ( const Item & item : _contents->items ) {
+            Rect area;
+            std::vector<Image> images = cutOut( item, area );
+            if ( images.empty() ) {
+                continue;
+            }
+            MapScene::Sprite sprite;
+            sprite.layer = item.layer;
+            sprite.x = area.left;
+            sprite.y = area.top;
+            for ( Image & image : images ) {
+                std::string key = std::to_string( image.width ) + ' ';
+                key.append( image.pixels.begin(), image.pixels.end() );
+                key.append( image.transform.begin(), image.transform.end() );
+                const auto [it, isNew] = known.emplace( std::move( key ), static_cast<int>( scene.images.size() ) );
+                if ( isNew ) {
+                    scene.images.push_back( std::move( image ) );
+                }
+                sprite.images.push_back( it->second );
+            }
+            sprite.object = _contents->objectOf( item );
+            scene.sprites.push_back( std::move( sprite ) );
+        }
+        return scene;
     }
 }
