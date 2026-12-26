@@ -406,6 +406,7 @@ namespace
             return std::any_of( labels.begin(), labels.end(), [&text]( const QLabel * label ) { return !label->isHidden() && label->text().contains( text ); } );
         };
         const h2::Map map = h2::loadMap( h2::findMap( h2::mapCatalog( store.data() ), "brokena-mp2" )->path );
+        CHECK( isDetailShown( "72 (M)" ) );
         QTreeWidgetItem * plain = nullptr;
         for ( const h2::MapObject & object : map.objects ) {
             QTreeWidgetItem * item = findItem( view->objectList(), QString( "%1 (%2, %3)" ).arg( QString::fromStdString( object.name ) ).arg( object.x ).arg( object.y ) );
@@ -446,6 +447,7 @@ namespace
         slider->setValue( 1 );
 
         select( window, browser, demo ? "Broken Alliance" : "Four Horsemen", "map_large" );
+        CHECK( isDetailShown( demo ? "72 (M)" : "144 (XL)" ) );
         time.start();
         constexpr int repeats = 10;
         for ( int i = 0; i < repeats; ++i ) {

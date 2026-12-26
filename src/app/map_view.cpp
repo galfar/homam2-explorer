@@ -4,6 +4,7 @@
 #include <map>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include <QApplication>
 #include <QFormLayout>
@@ -39,6 +40,37 @@ namespace
         label->setWordWrap( true );
         label->setTextInteractionFlags( Qt::TextSelectableByMouse );
         return label;
+    }
+
+    // What the game calls the size of a map. Empty for sizes it does not have.
+    std::string sizeLetters( const int size )
+    {
+        switch ( size ) {
+        case 36:
+            return "S";
+        case 72:
+            return "M";
+        case 108:
+            return "L";
+        case 144:
+            return "XL";
+        default:
+            return {};
+        }
+    }
+
+    // The size with its letters, for example "144 (XL)". Exports only have the number.
+    std::vector<h2::Property> shownProperties( const h2::Map & map )
+    {
+        std::vector<h2::Property> properties = map.properties;
+        if ( const std::string letters = sizeLetters( map.size ); !letters.empty() ) {
+            for ( h2::Property & property : properties ) {
+                if ( property.name == "Size" ) {
+                    property.value = std::to_string( map.size ) + " (" + letters + ")";
+                }
+            }
+        }
+        return properties;
     }
 }
 
@@ -256,7 +288,7 @@ void MapView::showDetails( const h2::Map & map )
     _title->setText( QString::fromStdString( map.name ) );
     _description->setText( QString::fromStdString( map.description ) );
     _description->setVisible( !map.description.empty() );
-    fillForm( _properties, map.properties, "\n" );
+    fillForm( _properties, shownProperties( map ), "\n" );
 
     std::map<QString, QTreeWidgetItem *> groups;
     for ( size_t i = 0; i < map.objects.size(); ++i ) {
