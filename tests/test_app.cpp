@@ -5,6 +5,7 @@
 #include <vector>
 
 #include <QApplication>
+#include <QBackingStore>
 #include <QComboBox>
 #include <QDir>
 #include <QElapsedTimer>
@@ -23,6 +24,7 @@
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPixmap>
+#include <QScrollBar>
 #include <QSlider>
 #include <QTabWidget>
 #include <QTemporaryDir>
@@ -130,6 +132,46 @@ namespace
             std::cerr << error.what() << '\n';
             ++failures;
         }
+    }
+
+    // What has been painted step by step must look like a view that is painted at once.
+    void testPartialPainting()
+    {
+        ImageView view;
+        view.resize( 300, 300 );
+        QImage image( 40, 40, QImage::Format_RGBA8888 );
+        image.fill( Qt::transparent );
+        image.setPixelColor( 20, 20, Qt::red );
+        view.showImageAt( image, { 80, 80 } );
+        view.setSceneRect( 0, 0, 200, 200 );
+        view.setZoom( 3 );
+        view.show();
+        QApplication::processEvents();
+
+        const auto isRight = [&view]() {
+            QApplication::processEvents();
+            const auto * painted = dynamic_cast<const QImage *>( view.backingStore()->paintDevice() );
+            CHECK( painted != nullptr );
+            if ( painted == nullptr ) {
+                return false;
+            }
+            const qreal ratio = painted->devicePixelRatio();
+            const QRect area( view.viewport()->mapTo( &view, QPoint( 0, 0 ) ) * ratio, view.viewport()->size() * ratio );
+            const QImage expected = view.viewport()->grab().toImage().convertToFormat( QImage::Format_RGB32 );
+            return painted->copy( area ).convertToFormat( QImage::Format_RGB32 ) == expected;
+        };
+        CHECK( isRight() );
+        view.horizontalScrollBar()->setValue( view.horizontalScrollBar()->value() + 13 );
+        CHECK( isRight() );
+        view.verticalScrollBar()->setValue( view.verticalScrollBar()->value() - 7 );
+        CHECK( isRight() );
+        // The next picture of an animation.
+        view.showImageAt( image, { 83, 79 } );
+        CHECK( isRight() );
+        view.resize( 330, 290 );
+        CHECK( isRight() );
+        view.setZoom( 1 );
+        CHECK( isRight() );
     }
 
     void testAssets( MainWindow & window, const bool demo )
@@ -564,6 +606,7 @@ int main( int argc, char ** argv )
     window.show();
     capture( window, "start" );
     testSound();
+    testPartialPainting();
 
     const QString dir = qEnvironmentVariable( "HOMM2_DIR" );
     if ( dir.isEmpty() ) {

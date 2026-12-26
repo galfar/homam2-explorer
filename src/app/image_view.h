@@ -42,6 +42,7 @@ signals:
     void zoomChanged( int zoom );
 
 protected:
+    void drawBackground( QPainter * painter, const QRectF & rect ) override;
     void wheelEvent( QWheelEvent * event ) override;
 
 private:

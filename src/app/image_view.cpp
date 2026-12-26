@@ -14,11 +14,14 @@ namespace
     QBrush checkerboard()
     {
         constexpr int square = 8;
+        constexpr int gray_lighter = 210;
+        constexpr int gray_darker = 170;
+
         QPixmap tile( 2 * square, 2 * square );
-        tile.fill( QColor( 150, 150, 150 ) );
+        tile.fill( QColor( gray_lighter, gray_lighter, gray_lighter ) );
         QPainter painter( &tile );
-        painter.fillRect( 0, 0, square, square, QColor( 130, 130, 130 ) );
-        painter.fillRect( square, square, square, square, QColor( 130, 130, 130 ) );
+        painter.fillRect( 0, 0, square, square, QColor( gray_darker, gray_darker, gray_darker ) );
+        painter.fillRect( square, square, square, square, QColor( gray_darker, gray_darker, gray_darker ) );
         return QBrush( tile );
     }
 }
@@ -31,12 +34,7 @@ ImageView::ImageView( QWidget * parent )
     setDragMode( QGraphicsView::ScrollHandDrag );
     setTransformationAnchor( QGraphicsView::AnchorUnderMouse );
     setResizeAnchor( QGraphicsView::AnchorViewCenter );
-    viewport()->setAutoFillBackground( true );
-
-    // Painted by the viewport rather than the scene, so that the squares do not grow with the zoom.
-    QPalette colors = viewport()->palette();
-    colors.setBrush( QPalette::Base, checkerboard() );
-    viewport()->setPalette( colors );
+    setBackgroundBrush( checkerboard() );
 }
 
 void ImageView::setImage( const QImage & image )
@@ -71,6 +69,17 @@ void ImageView::setMinimumZoom( const int zoom )
 double ImageView::zoomFactor() const
 {
     return _zoom >= 1 ? _zoom : std::ldexp( 1.0, _zoom - 1 );
+}
+
+void ImageView::drawBackground( QPainter * painter, const QRectF & )
+{
+    // The squares do not grow with the zoom, but they move with the image: scrolling moves what is already painted, and
+    // only the rest is painted again.
+    painter->save();
+    painter->resetTransform();
+    painter->setBrushOrigin( mapFromScene( 0, 0 ) );
+    painter->fillRect( viewport()->rect(), backgroundBrush() );
+    painter->restore();
 }
 
 void ImageView::wheelEvent( QWheelEvent * event )
