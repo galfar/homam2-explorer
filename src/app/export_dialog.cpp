@@ -2,19 +2,38 @@
 
 #include <exception>
 
+#include <QDir>
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QMessageBox>
 #include <QObject>
 #include <QProgressDialog>
+#include <QSettings>
+
+namespace
+{
+    constexpr const char * folderKey = "exportFolder";
+}
+
+QString lastExportFolder()
+{
+    const QString dir = QSettings().value( folderKey ).toString();
+    return !dir.isEmpty() && QDir( dir ).exists() ? dir : QString{};
+}
+
+void setLastExportFolder( const QString & dir )
+{
+    QSettings().setValue( folderKey, dir );
+}
 
 void exportToFolder( QWidget * parent, const QString & title, const size_t itemCount,
                      const std::function<void( size_t, const std::filesystem::path & )> & exportItem )
 {
-    const QString dir = QFileDialog::getExistingDirectory( parent, title );
+    const QString dir = QFileDialog::getExistingDirectory( parent, title, lastExportFolder() );
     if ( dir.isEmpty() ) {
         return;
     }
+    setLastExportFolder( dir );
     const std::filesystem::path path = QFileInfo( dir ).filesystemFilePath();
 
     QProgressDialog progress( QObject::tr( "Exporting…" ), QObject::tr( "Cancel" ), 0, static_cast<int>( itemCount ), parent );

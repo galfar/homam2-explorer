@@ -4,6 +4,7 @@
 #include <exception>
 #include <filesystem>
 
+#include <QDir>
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QMessageBox>
@@ -193,10 +194,11 @@ void ImageBrowser::exportSelection()
     const QString file = fileOf( item );
     const int number = item->data( 0, frameRole ).toInt();
     const QString suggestion = QString( "%1_%2.png" ).arg( QFileInfo( file ).completeBaseName() ).arg( number, 3, 10, QChar( '0' ) );
-    const QString path = QFileDialog::getSaveFileName( this, tr( "Export frame" ), suggestion, tr( "PNG image (*.png)" ) );
+    const QString path = QFileDialog::getSaveFileName( this, tr( "Export frame" ), QDir( lastExportFolder() ).filePath( suggestion ), tr( "PNG image (*.png)" ) );
     if ( path.isEmpty() ) {
         return;
     }
+    setLastExportFolder( QFileInfo( path ).absolutePath() );
     try {
         const std::vector<h2::Image> images = _store->data().loadImages( file.toStdString() );
         h2::writePng( QFileInfo( path ).filesystemFilePath(), h2::toRgba( images.at( static_cast<size_t>( number ) ), _store->palette() ) );

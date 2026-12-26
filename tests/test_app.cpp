@@ -25,6 +25,7 @@
 #include <QPainter>
 #include <QPixmap>
 #include <QScrollBar>
+#include <QSettings>
 #include <QSlider>
 #include <QTabWidget>
 #include <QTemporaryDir>
@@ -34,6 +35,7 @@
 
 #include "asset_browser.h"
 #include "check.h"
+#include "export_dialog.h"
 #include "gallery.h"
 #include "game_folder.h"
 #include "h2core/map.h"
@@ -93,21 +95,25 @@ namespace
         }
     };
 
-    // Exports the selection of a tab and chooses 'dir' in the dialog that opens.
-    void exportTo( Browser * browser, const QString & dir )
+    // Exports the selection of a tab and chooses 'path' in the dialog that opens, a folder or for single images a file.
+    void exportTo( Browser * browser, const QString & path )
     {
+        const QString dir = QFileInfo( path ).isDir() ? path : QFileInfo( path ).path();
+        const QString last = lastExportFolder();
         bool answered = false;
         QTimer::singleShot( 0, browser, [&]() {
             auto * dialog = qobject_cast<QFileDialog *>( QApplication::activeModalWidget() );
             CHECK( dialog != nullptr );
             if ( dialog != nullptr ) {
+                CHECK( last.isEmpty() || dialog->directory() == QDir( last ) );
                 dialog->setDirectory( dir );
-                dialog->selectFile( dir );
+                dialog->selectFile( path );
                 answered = QMetaObject::invokeMethod( dialog, "accept" );
             }
         } );
         browser->exportSelection();
         CHECK( answered );
+        CHECK( QDir( lastExportFolder() ) == QDir( dir ) );
     }
 
     void selectAnimation( const UnitBrowser * browser, const QString & title )
@@ -590,6 +596,18 @@ namespace
         window.sprites()->tree()->setCurrentItem( findItem( window.sprites()->tree(), "PHOENIX.ICN" ) );
         exportTo( window.sprites(), path );
         CHECK( QFile::exists( path + "/PHOENIX/001.png" ) );
+
+        // A single frame, in another folder.
+        QTreeWidgetItem * file = window.sprites()->tree()->currentItem();
+        CHECK( file->childCount() > 1 );
+        window.sprites()->tree()->setCurrentItem( file->child( 1 ) );
+        CHECK( QDir( path ).mkdir( "frames" ) );
+        exportTo( window.sprites(), path + "/frames/one.png" );
+        CHECK( QFile::exists( path + "/frames/one.png" ) );
+
+        // A folder that is gone is not suggested.
+        CHECK( QDir( path + "/frames" ).removeRecursively() );
+        CHECK( lastExportFolder().isEmpty() );
     }
 }
 
@@ -600,6 +618,12 @@ int main( int argc, char ** argv )
     HideWindows hideWindows;
     app.installEventFilter( &hideWindows );
     QDir().mkpath( "test_app_images" );
+
+    // Keep away from the settings of the user.
+    QTemporaryDir settings( "test_app_settings_XXXXXX" );
+    QApplication::setOrganizationName( "test" );
+    QSettings::setDefaultFormat( QSettings::IniFormat );
+    QSettings::setPath( QSettings::IniFormat, QSettings::UserScope, QFileInfo( settings.path() ).absoluteFilePath() );
 
     MainWindow window;
     window.setAttribute( Qt::WA_DontShowOnScreen );

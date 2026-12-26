@@ -71,7 +71,7 @@ Settings are stored in `%APPDATA%\galfar.github.io\HoMaM2 Explorer.ini` on Windo
 `~/.config/galfar.github.io/HoMaM2 Explorer.conf` on Linux.
 
 Select a group or file in the tree to see everything inside it, and double-click a picture to open it.
-Zoom with the slider or Ctrl + mouse wheel. Ctrl+E exports the selection.
+Zoom with the slider or Ctrl + mouse wheel. Ctrl+E exports the selection, the last export folder is remembered.
 
 The Units tab plays a unit's animations. "Actions" are what you see in battle, "Stored animations" are the pieces
 they are made of in the game files. fheroes2 corrects some mistakes in the original sprites and animations,
