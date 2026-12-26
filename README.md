@@ -67,6 +67,8 @@ ctest --preset unix
 ## Using the GUI
 
 Start `h2explorer` and choose the game folder, the one that contains `DATA`. It is remembered for the next start.
+Settings are stored in `%APPDATA%\galfar.github.io\HoMaM2 Explorer.ini` on Windows and in
+`~/.config/galfar.github.io/HoMaM2 Explorer.conf` on Linux.
 
 Select a group or file in the tree to see everything inside it, and double-click a picture to open it.
 Zoom with the slider or Ctrl + mouse wheel. Ctrl+E exports the selection.

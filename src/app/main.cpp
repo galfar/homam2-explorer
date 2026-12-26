@@ -9,8 +9,12 @@
 int main( int argc, char ** argv )
 {
     QApplication app( argc, argv );
-    QApplication::setOrganizationName( "HoMaM2 Explorer" );
+    QApplication::setOrganizationName( "galfar.github.io" );
     QApplication::setApplicationName( "HoMaM2 Explorer" );
+#ifdef Q_OS_WIN
+    // A file in %APPDATA% instead of the registry.
+    QSettings::setDefaultFormat( QSettings::IniFormat );
+#endif
     QApplication::setWindowIcon( QIcon( ":/icon.png" ) );
     // Wayland takes the icon from the desktop file with this name.
     QApplication::setDesktopFileName( "homam2-explorer" );
