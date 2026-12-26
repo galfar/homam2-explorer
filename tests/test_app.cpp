@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <cstdint>
 #include <exception>
 #include <iostream>
@@ -240,6 +241,37 @@ namespace
         send( QEvent::MouseButtonPress, Qt::LeftButton );
         send( QEvent::MouseButtonRelease, Qt::LeftButton );
         CHECK( view->objectList()->currentItem() != nullptr && view->objectList()->currentItem()->text( 0 ) == "Purple Wizard (69, 64)" );
+
+        // Below the list are only the details that some objects have.
+        const auto isDetailShown = [view]( const QString & text ) {
+            const QList<QLabel *> labels = view->findChildren<QLabel *>();
+            return std::any_of( labels.begin(), labels.end(), [&text]( const QLabel * label ) { return !label->isHidden() && label->text().contains( text ); } );
+        };
+        const h2::Map map = h2::loadMap( h2::findMap( h2::mapCatalog( store.data() ), "brokena-mp2" )->path );
+        QTreeWidgetItem * plain = nullptr;
+        for ( const h2::MapObject & object : map.objects ) {
+            QTreeWidgetItem * item = findItem( view->objectList(), QString( "%1 (%2, %3)" ).arg( QString::fromStdString( object.name ) ).arg( object.x ).arg( object.y ) );
+            if ( object.x == 27 && object.y == 40 && !object.properties.empty() ) {
+                view->objectList()->setCurrentItem( item );
+                CHECK( isDetailShown( "Peacekeeper" ) && isDetailShown( "3 Red Dragons" ) );
+                capture( window, "map_object_details" );
+
+                // Also when the list becomes smaller because of them.
+                view->objectList()->setCurrentItem( nullptr );
+                capture( window, "map_object_none" );
+                view->objectList()->scrollToItem( item, QAbstractItemView::PositionAtBottom );
+                view->objectList()->setCurrentItem( item );
+                capture( window, "map_object_details" );
+                CHECK( view->objectList()->viewport()->rect().contains( view->objectList()->visualItemRect( item ) ) );
+            }
+            else if ( object.properties.empty() ) {
+                plain = item;
+            }
+        }
+        CHECK( plain != nullptr );
+        view->objectList()->setCurrentItem( plain );
+        CHECK( !isDetailShown( "3 Red Dragons" ) );
+        capture( window, "map_object_plain" );
 
         // Zooming out has steps of its own.
         QSlider * slider = browser->findChild<QSlider *>();

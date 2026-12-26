@@ -141,6 +141,7 @@ MapView::MapView( QWidget * parent )
     _error->setTextFormat( Qt::PlainText );
     _error->setWordWrap( true );
     _error->hide();
+    _object->hide();
     _position->setTextFormat( Qt::PlainText );
     _objects->setHeaderHidden( true );
     _timer.setInterval( h2::animationStepMs );
@@ -244,6 +245,7 @@ void MapView::clear()
         label->clear();
     }
     _error->hide();
+    _object->hide();
     delete std::exchange( _item, nullptr );
     _map.reset();
     _step = 0;
@@ -279,15 +281,20 @@ void MapView::showObject( const QTreeWidgetItem * item )
     const QVariant index = item == nullptr ? QVariant{} : item->data( 0, objectIndexRole );
     _marker->setVisible( index.isValid() );
     if ( !index.isValid() ) {
-        _object->clear();
+        _object->hide();
         return;
     }
     const h2::MapObject & object = _map->objects.at( static_cast<size_t>( index.toInt() ) );
-    QStringList lines{ tr( "%1 at %2, %3" ).arg( QString::fromStdString( object.name ) ).arg( object.x ).arg( object.y ) };
+    // The list already shows the name and the position.
+    QStringList lines;
     for ( const h2::Property & property : object.properties ) {
         lines << QString( "%1: %2" ).arg( QString::fromStdString( property.name ), propertyText( property, ", " ) );
     }
     _object->setText( lines.join( '\n' ) );
+    _object->setVisible( !lines.isEmpty() );
+    // The details make the list smaller, which must not hide the chosen object.
+    _object->parentWidget()->layout()->activate();
+    _objects->scrollToItem( item );
 
     _marker->setPos( object.x * h2::mapTileSize, object.y * h2::mapTileSize );
     // Does nothing if it is visible already, so that the map does not jump after a click on it.
