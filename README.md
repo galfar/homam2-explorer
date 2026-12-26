@@ -70,6 +70,9 @@ Start `h2explorer` and choose the game folder, the one that contains `DATA`. It 
 Settings are stored in `%APPDATA%\galfar.github.io\HoMaM2 Explorer.ini` on Windows and in
 `~/.config/galfar.github.io/HoMaM2 Explorer.conf` on Linux.
 
+If something goes wrong, look into the log file. It is `%LOCALAPPDATA%\galfar.github.io\HoMaM2 Explorer\h2explorer.log` on
+Windows and `~/.local/share/galfar.github.io/HoMaM2 Explorer/h2explorer.log` on Linux.
+
 Select a group or file in the tree to see everything inside it, and double-click a picture to open it.
 Zoom with the slider or Ctrl + mouse wheel. Ctrl+E exports the selection, the last export folder is remembered.
 

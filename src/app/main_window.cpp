@@ -4,7 +4,9 @@
 #include <utility>
 #include <vector>
 
+#include <QDebug>
 #include <QDir>
+#include <QElapsedTimer>
 #include <QFileDialog>
 #include <QLabel>
 #include <QMenuBar>
@@ -82,6 +84,8 @@ MainWindow::~MainWindow() = default;
 
 bool MainWindow::openGameFolder( const QString & dir )
 {
+    QElapsedTimer time;
+    time.start();
     try {
         auto store = std::make_unique<ImageStore>( dir );
         std::vector<h2::AssetGroup> spells = h2::spellCatalog( store->data() );
@@ -108,10 +112,13 @@ bool MainWindow::openGameFolder( const QString & dir )
         _store = std::move( store );
     }
     catch ( const std::exception & error ) {
+        qWarning().noquote() << "Cannot open the game folder" << QDir::toNativeSeparators( dir ) + ":" << QString::fromStdString( error.what() );
         QMessageBox::warning( this, tr( "Cannot open the game folder" ), QString::fromStdString( error.what() ) );
         return false;
     }
 
+    qInfo().noquote() << "Opened the game folder" << QDir::toNativeSeparators( dir ) << "in" << time.elapsed() << "ms, The Price of Loyalty:"
+                      << ( _store->data().hasPriceOfLoyalty() ? "yes" : "no" );
     _pages->setCurrentWidget( _tabs );
     _export->setEnabled( true );
     setWindowTitle( tr( "%1 - HoMaM2 Explorer" ).arg( QDir::toNativeSeparators( dir ) ) );
@@ -122,7 +129,11 @@ void MainWindow::chooseGameFolder()
 {
     QSettings settings;
     const QString dir = QFileDialog::getExistingDirectory( this, tr( "Open game folder" ), settings.value( "gameFolder" ).toString() );
-    if ( !dir.isEmpty() && openGameFolder( dir ) ) {
+    if ( dir.isEmpty() ) {
+        return;
+    }
+    qInfo().noquote() << "Game folder chosen:" << QDir::toNativeSeparators( dir );
+    if ( openGameFolder( dir ) ) {
         settings.setValue( "gameFolder", dir );
     }
 }

@@ -18,6 +18,8 @@ add_library(h2app STATIC
   image_store.h
   image_view.cpp
   image_view.h
+  log_file.cpp
+  log_file.h
   main_window.cpp
   main_window.h
   map_browser.cpp
@@ -50,6 +52,7 @@ target_link_libraries(h2app PUBLIC h2core h2export Qt6::Widgets PRIVATE SDL2::SD
 
 add_executable(h2explorer WIN32 MACOSX_BUNDLE main.cpp)
 target_link_libraries(h2explorer PRIVATE h2app h2_warnings)
+target_compile_definitions(h2explorer PRIVATE H2_VERSION="${PROJECT_VERSION}")
 qt_add_resources(h2explorer icon PREFIX "/" FILES icon.png)
 
 # Copies the Qt DLLs and plugins next to a program so that it starts without Qt in PATH.

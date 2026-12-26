@@ -7,6 +7,7 @@
 #include <QApplication>
 #include <QBackingStore>
 #include <QComboBox>
+#include <QDebug>
 #include <QDir>
 #include <QElapsedTimer>
 #include <QEventLoop>
@@ -42,6 +43,7 @@
 #include "image_browser.h"
 #include "image_store.h"
 #include "image_view.h"
+#include "log_file.h"
 #include "main_window.h"
 #include "map_browser.h"
 #include "map_view.h"
@@ -138,6 +140,38 @@ namespace
             std::cerr << error.what() << '\n';
             ++failures;
         }
+    }
+
+    void testLog()
+    {
+        const QTemporaryDir dir( "test_app_log_XXXXXX" );
+        const QString path = dir.path() + "/logs/test.log";
+        const auto read = []( const QString & name ) {
+            QFile file( name );
+            return file.open( QIODevice::ReadOnly | QIODevice::Text ) ? QString::fromUtf8( file.readAll() ) : QString{};
+        };
+        {
+            const LogFile log( path );
+            qInfo() << "first";
+            CHECK( read( path ).endsWith( " info    first\n" ) ); // written at once
+        }
+        qInfo() << "not logged";
+        {
+            const LogFile log( path );
+            qWarning() << "second";
+        }
+        CHECK( read( path ).count( '\n' ) == 2 && read( path ).endsWith( " warning second\n" ) );
+
+        // A large file makes room for a new one.
+        QFile file( path );
+        CHECK( file.open( QIODevice::Append ) );
+        file.write( QByteArray( 1024 * 1024, 'x' ) );
+        file.close();
+        {
+            const LogFile log( path );
+            qInfo() << "third";
+        }
+        CHECK( read( path ).count( '\n' ) == 1 && read( path + ".old" ).contains( "first" ) );
     }
 
     // What has been painted step by step must look like a view that is painted at once.
@@ -633,6 +667,7 @@ int main( int argc, char ** argv )
     capture( window, "start" );
     testSound();
     testPartialPainting();
+    testLog();
 
     const QString dir = qEnvironmentVariable( "HOMM2_DIR" );
     if ( dir.isEmpty() ) {
