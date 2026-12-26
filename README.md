@@ -77,7 +77,10 @@ and the list at the top right switches between both versions.
 
 The Map objects tab shows everything the map editor of fheroes2 can place, including objects fheroes2 has added.
 
-The Maps tab lists the maps and campaign maps in the `MAPS` folder of the game, and the maps that come with fheroes2.
+The Tiles tab has the terrain grouped by kind, such as grass or lava.
+
+The Maps tab lists the maps in the `MAPS` folder of the game, the scenarios of each campaign in the order in which they are
+played, and the maps that come with fheroes2.
 Choose an object from the list to find it on the map, or click on the map to see what is there. Maps look as they do in
 the map editor, so random towns, heroes and monsters are not replaced by real ones. They are only animated at 100% or more.
 

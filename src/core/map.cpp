@@ -2,11 +2,15 @@
 
 #include <algorithm>
 #include <array>
+#include <optional>
 #include <stdexcept>
+#include <string>
 #include <system_error>
 #include <utility>
 
 #include "asset_builder.h"
+#include "campaign_data.h"
+#include "campaign_scenariodata.h"
 #include "files.h"
 #include "ground.h"
 #include "map_object_info.h"
@@ -54,6 +58,56 @@ namespace
         return h2::detail::equalsIgnoreCase( path.extension().u8string(), ".fh2m" );
     }
 
+    struct Scenario
+    {
+        int campaign; // a value of fheroes2's CampaignID
+        const char * name;
+    };
+
+    constexpr int campaignCount = Campaign::VOYAGE_HOME_CAMPAIGN + 1;
+
+    // The files of the campaigns are CAMPG01.H2C and so on for Roland, CAMPE01.H2C for Archibald, and for the expansion
+    // CAMP1_01.HXC up to CAMP4_04.HXC. Returns nothing if it is none of them.
+    std::optional<Scenario> scenarioOf( const fs::path & path )
+    {
+        const std::string name = h2::detail::toLower( path.filename().u8string() );
+        const auto isDigit = [&name]( const size_t i ) { return name[i] >= '0' && name[i] <= '9'; };
+        if ( name.size() < 11 || name.compare( 0, 4, "camp" ) != 0 ) {
+            return std::nullopt;
+        }
+
+        int campaign = 0;
+        size_t position = 0; // of the two digits of the scenario
+        if ( ( name[4] == 'g' || name[4] == 'e' ) && name.compare( name.size() - 4, 4, ".h2c" ) == 0 ) {
+            campaign = name[4] == 'g' ? Campaign::ROLAND_CAMPAIGN : Campaign::ARCHIBALD_CAMPAIGN;
+            position = 5;
+        }
+        else if ( name[4] >= '1' && name[4] <= '4' && name[5] == '_' && name.compare( name.size() - 4, 4, ".hxc" ) == 0 ) {
+            campaign = Campaign::PRICE_OF_LOYALTY_CAMPAIGN + name[4] - '1';
+            position = 6;
+        }
+        else {
+            return std::nullopt;
+        }
+        if ( !isDigit( position ) || !isDigit( position + 1 ) ) {
+            return std::nullopt;
+        }
+
+        const std::vector<Campaign::ScenarioData> & scenarios = Campaign::CampaignData::getCampaignData( campaign ).getAllScenarios();
+        auto number = static_cast<size_t>( ( name[position] - '0' ) * 10 + name[position + 1] - '0' );
+        const std::string rest = name.substr( position + 2, name.size() - position - 6 );
+        if ( rest == "b" && position == 5 && number == 5 ) {
+            number = scenarios.size(); // changing sides comes last in fheroes2
+        }
+        else if ( !rest.empty() ) {
+            return std::nullopt;
+        }
+        if ( number < 1 || number > scenarios.size() ) {
+            return std::nullopt;
+        }
+        return Scenario{ campaign, scenarios[number - 1].getScenarioName() };
+    }
+
     std::string idOf( const fs::path & path )
     {
         return h2::detail::makeId( path.filename().u8string() );
@@ -73,12 +127,16 @@ namespace
         }
         file.path = path;
         file.id = idOf( path );
-        if ( file.name.empty() ) {
+        if ( const std::optional<Scenario> scenario = scenarioOf( path ) ) {
+            file.name = scenario->name;
+        }
+        else if ( file.name.empty() ) {
             file.name = path.stem().u8string();
         }
         return file;
     }
 
+    // The groups are first those of the campaigns, then one for each format.
     void addMaps( const fs::path & dir, std::vector<h2::MapGroup> & groups )
     {
         std::error_code ec;
@@ -87,7 +145,8 @@ namespace
             if ( format == formats.size() ) {
                 continue;
             }
-            std::vector<h2::MapFile> & maps = groups[format].maps;
+            const std::optional<Scenario> scenario = scenarioOf( it->path() );
+            std::vector<h2::MapFile> & maps = groups[scenario ? static_cast<size_t>( scenario->campaign ) : campaignCount + format].maps;
             const std::string id = idOf( it->path() );
             if ( std::any_of( maps.begin(), maps.end(), [&id]( const h2::MapFile & map ) { return map.id == id; } ) ) {
                 continue;
@@ -214,6 +273,9 @@ namespace h2
     std::vector<MapGroup> mapCatalog( const GameData & data )
     {
         std::vector<MapGroup> groups;
+        for ( int i = 0; i < campaignCount; ++i ) {
+            groups.push_back( { std::string( "Campaign: " ) + Campaign::getCampaignName( i ), {} } );
+        }
         for ( const Format & format : formats ) {
             groups.push_back( { format.title, {} } );
         }
@@ -223,12 +285,14 @@ namespace h2
         addMaps( detail::programDir() / "files" / "maps", groups );
 
         for ( MapGroup & group : groups ) {
-            // Campaign maps have names like "Evil 10", so their file names are better to sort by.
-            const bool isCampaign = group.title.find( "Campaigns" ) == 0;
+            // The file names of campaign maps are in the order in which they are played.
+            const bool isCampaign = group.title.find( "Campaign" ) == 0;
             std::sort( group.maps.begin(), group.maps.end(), [isCampaign]( const MapFile & a, const MapFile & b ) {
                 return isCampaign ? a.id < b.id : std::make_pair( detail::toLower( a.name ), a.id ) < std::make_pair( detail::toLower( b.name ), b.id );
             } );
         }
+        // The campaigns go between the maps of the game and those for fheroes2.
+        std::rotate( groups.begin(), groups.begin() + campaignCount, groups.begin() + campaignCount + 2 );
         groups.erase( std::remove_if( groups.begin(), groups.end(), []( const MapGroup & group ) { return group.maps.empty(); } ), groups.end() );
         return groups;
     }
@@ -268,7 +332,13 @@ namespace h2
                 throw std::runtime_error( "damaged: unknown terrain" );
             }
             map.id = idOf( path );
-            if ( map.name.empty() ) {
+            if ( const std::optional<Scenario> scenario = scenarioOf( path ) ) {
+                // The files have names like "Evil 1" that the game never shows.
+                map.properties.insert( map.properties.begin() + 1,
+                                       { { "Campaign", std::string( Campaign::getCampaignName( scenario->campaign ) ) }, { "Title in the file", map.name } } );
+                map.name = scenario->name;
+            }
+            else if ( map.name.empty() ) {
                 map.name = path.stem().u8string();
             }
             return map;

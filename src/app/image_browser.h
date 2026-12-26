@@ -5,7 +5,7 @@
 
 class ImageStore;
 
-// The Sprites and Tiles tabs: a tree of groups, files and frames.
+// The Sprites and Tiles tabs: a tree of groups, files and frames. The terrain also has groups of frames.
 // A frame is shown on its own, a file or a group as a gallery of what is directly inside.
 class ImageBrowser : public Browser
 {
@@ -26,7 +26,7 @@ private:
     ImageBrowser( ImageView * view, QWidget * parent );
 
     void addGroup( QTreeWidgetItem * parent, const h2::ImageGroup & group );
-    void addFrames( QTreeWidgetItem * fileItem );
+    void addFrames( QTreeWidgetItem * parent );
 
     ImageStore * _store = nullptr;
     ImageView * _view;

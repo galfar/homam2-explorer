@@ -17,5 +17,7 @@ namespace h2
 
     // Writes every image of an ICN, TIL or BMP file as DIR/NAME/000.png, 001.png and so on.
     // Empty images are left out, but keep their number. Returns the number of files written.
-    size_t exportImages( const GameData & data, const Palette & palette, const std::string & file, const std::filesystem::path & dir );
+    // With 'count', only that many images are written, beginning with 'first'.
+    size_t exportImages( const GameData & data, const Palette & palette, const std::string & file, const std::filesystem::path & dir, size_t first = 0,
+                         size_t count = static_cast<size_t>( -1 ) );
 }

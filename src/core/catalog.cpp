@@ -8,6 +8,7 @@
 #include <string_view>
 #include <utility>
 
+#include "ground.h"
 #include "text.h"
 
 namespace
@@ -186,6 +187,29 @@ namespace
         const auto rule = std::find_if( std::begin( rules ), std::end( rules ), [file]( const Rule & r ) { return startsWith( file, r.prefix ); } );
         return rule == std::end( rules ) ? "Interface and other" : std::string( rule->group );
     }
+
+    // The kinds of terrain in GROUND32.TIL, in the order of the file.
+    std::vector<h2::ImageRange> terrainRanges()
+    {
+        std::vector<h2::ImageRange> ranges;
+        int32_t last = Maps::Ground::UNKNOWN;
+        bool hasSample = false;
+        for ( uint16_t i = 0; i < Maps::Ground::MAX_IMAGE_INDEX; ++i ) {
+            const int32_t ground = Maps::Ground::getGroundByImageIndex( i );
+            if ( ground != last ) {
+                ranges.push_back( { Maps::Ground::String( ground ), i, 0, i } );
+                last = ground;
+                hasSample = false;
+            }
+            ++ranges.back().count;
+            // One without a border to another terrain and without stones or plants.
+            if ( !hasSample && !Maps::Ground::isTerrainTransitionImage( i ) && !Maps::Ground::doesTerrainImageIndexContainEmbeddedObjects( i ) ) {
+                ranges.back().sample = i;
+                hasSample = true;
+            }
+        }
+        return ranges;
+    }
 }
 
 namespace h2
@@ -221,6 +245,9 @@ namespace h2
         for ( const std::string & name : fileNames( data, ".TIL" ) ) {
             const auto title = titles.find( name );
             root.files.push_back( { name, title == titles.end() ? name : title->second } );
+            if ( name == "GROUND32.TIL" ) {
+                root.files.back().ranges = terrainRanges();
+            }
         }
         return root;
     }

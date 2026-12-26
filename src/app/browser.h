@@ -22,6 +22,7 @@ public:
     enum ItemType
     {
         GroupItem = QTreeWidgetItem::UserType,
+        SubgroupItem, // a group inside of an item
         FirstOwnItem // subclasses number their own types from here on
     };
 

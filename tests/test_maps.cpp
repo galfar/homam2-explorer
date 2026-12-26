@@ -11,6 +11,7 @@
 #include <set>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -187,6 +188,25 @@ int main()
                     ++failures;
                 }
             }
+        }
+
+        if ( !demo ) {
+            // The first and last scenario of each campaign, and those where one changes sides.
+            const std::vector<std::pair<const char *, const char *>> scenarios
+                = { { "campg01.h2c", "Force of Arms" }, { "campg10.h2c", "Final Justice" },    { "campg05b.h2c", "Betrayal" },
+                    { "campe01.h2c", "First Blood" },   { "campe11.h2c", "Apocalypse" },       { "campe05b.h2c", "Betrayal" },
+                    { "camp1_01.hxc", "Uprising" },     { "camp1_08.hxc", "Corruption's Heart" } };
+            for ( const auto & [file, name] : scenarios ) {
+                const h2::MapFile * map = h2::findMap( catalog, file );
+                CHECK( map != nullptr && ( !map || map->name == name ) );
+            }
+            const auto countOf = [&catalog]( const std::string & title ) {
+                const auto it = std::find_if( catalog.begin(), catalog.end(), [&title]( const h2::MapGroup & group ) { return group.title == title; } );
+                return it == catalog.end() ? 0 : it->maps.size();
+            };
+            CHECK( countOf( "Campaign: Roland" ) == 11 && countOf( "Campaign: Archibald" ) == 12 );
+            CHECK( data.hasPriceOfLoyalty() == ( countOf( "Campaign: Price of Loyalty" ) == 8 && countOf( "Campaign: Descendants" ) == 8
+                                                 && countOf( "Campaign: Wizard's Isle" ) == 4 && countOf( "Campaign: Voyage Home" ) == 4 ) );
         }
 
         const h2::MapFile * broken = h2::findMap( catalog, "brokena.mp2" );

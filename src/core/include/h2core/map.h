@@ -23,7 +23,7 @@ namespace h2
     {
         std::filesystem::path path;
         std::string id; // made from the file name, for example "4horse-mx2"
-        std::string name; // the title chosen by the author
+        std::string name; // the title chosen by the author, or the name of the scenario if it belongs to a campaign
         int size = 0; // all maps are squares, this is the length of a side in tiles
     };
 

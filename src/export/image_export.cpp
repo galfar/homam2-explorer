@@ -90,7 +90,8 @@ namespace h2
         writePixels( path, image.width, image.height, image.pixels, 1, &palette );
     }
 
-    size_t exportImages( const GameData & data, const Palette & palette, const std::string & file, const std::filesystem::path & dir )
+    size_t exportImages( const GameData & data, const Palette & palette, const std::string & file, const std::filesystem::path & dir, const size_t first,
+                         const size_t count )
     {
         const std::vector<Image> images = data.loadImages( file );
 
@@ -98,7 +99,7 @@ namespace h2
         std::filesystem::create_directories( target );
 
         size_t written = 0;
-        for ( size_t i = 0; i < images.size(); ++i ) {
+        for ( size_t i = first; i < images.size() && i - first < count; ++i ) {
             if ( images[i].pixels.empty() ) {
                 continue;
             }

@@ -1,5 +1,6 @@
 #include "image_browser.h"
 
+#include <algorithm>
 #include <exception>
 #include <filesystem>
 
@@ -19,7 +20,9 @@ namespace
     constexpr int FrameItem = FileItem + 1;
 
     constexpr int fileRole = Qt::UserRole;
-    constexpr int frameRole = Qt::UserRole + 1;
+    constexpr int frameRole = Qt::UserRole + 1; // the first one if there are several
+    constexpr int countRole = Qt::UserRole + 2;
+    constexpr int sampleRole = Qt::UserRole + 3;
 
     QString fileOf( const QTreeWidgetItem * item )
     {
@@ -80,24 +83,37 @@ void ImageBrowser::addGroup( QTreeWidgetItem * parent, const h2::ImageGroup & gr
         const QString title = QString::fromStdString( file.title );
         QTreeWidgetItem * item = add( title == name ? name : title + " (" + name + ")", FileItem );
         item->setData( 0, fileRole, name );
+        for ( const h2::ImageRange & range : file.ranges ) {
+            auto * rangeItem = new QTreeWidgetItem( item, { QString::fromStdString( range.title ) }, SubgroupItem );
+            rangeItem->setData( 0, fileRole, name );
+            rangeItem->setData( 0, frameRole, range.first );
+            rangeItem->setData( 0, countRole, range.count );
+            rangeItem->setData( 0, sampleRole, range.sample );
+            rangeItem->setChildIndicatorPolicy( QTreeWidgetItem::ShowIndicator );
+        }
         // The frames are added when the item is first expanded.
         item->setChildIndicatorPolicy( QTreeWidgetItem::ShowIndicator );
     }
 }
 
-void ImageBrowser::addFrames( QTreeWidgetItem * fileItem )
+void ImageBrowser::addFrames( QTreeWidgetItem * parent )
 {
-    if ( fileItem->type() != FileItem || fileItem->childCount() > 0 || _store == nullptr ) {
+    if ( ( parent->type() != FileItem && parent->type() != SubgroupItem ) || parent->childCount() > 0 || _store == nullptr ) {
         return;
     }
-    const QString file = fileOf( fileItem );
-    const int count = static_cast<int>( _store->load( file )->size() );
-    for ( int i = 0; i < count; ++i ) {
-        auto * item = new QTreeWidgetItem( fileItem, { tr( "Frame %1" ).arg( i ) }, FrameItem );
+    const QString file = fileOf( parent );
+    int first = 0;
+    int end = static_cast<int>( _store->load( file )->size() );
+    if ( parent->type() == SubgroupItem ) {
+        first = parent->data( 0, frameRole ).toInt();
+        end = std::min( end, first + parent->data( 0, countRole ).toInt() );
+    }
+    for ( int i = first; i < end; ++i ) {
+        auto * item = new QTreeWidgetItem( parent, { tr( "Frame %1" ).arg( i ) }, FrameItem );
         item->setData( 0, fileRole, file );
         item->setData( 0, frameRole, i );
     }
-    fileItem->setChildIndicatorPolicy( QTreeWidgetItem::DontShowIndicatorWhenChildless );
+    parent->setChildIndicatorPolicy( QTreeWidgetItem::DontShowIndicatorWhenChildless );
 }
 
 void ImageBrowser::showItem( QTreeWidgetItem * item )
@@ -129,13 +145,23 @@ void ImageBrowser::showItem( QTreeWidgetItem * item )
 
     std::vector<GalleryItem> items;
     QString info;
-    if ( item->type() == FileItem ) {
+    if ( item->type() == FileItem || item->type() == SubgroupItem ) {
         addFrames( item );
-        for ( int i = 0; i < item->childCount(); ++i ) {
-            items.push_back( { QString::number( i ), _store->imageLoader( file, i ) } );
+        for ( const QTreeWidgetItem * child : visibleChildren( item ) ) {
+            const bool isRange = child->type() == SubgroupItem;
+            const int number = child->data( 0, isRange ? sampleRole : frameRole ).toInt();
+            items.push_back( { isRange ? child->text( 0 ) : QString::number( number ), _store->imageLoader( file, number ) } );
         }
         const QString error = _store->error( file );
-        info = error.isEmpty() ? tr( "%1, frames: %2" ).arg( file ).arg( item->childCount() ) : error;
+        if ( !error.isEmpty() ) {
+            info = error;
+        }
+        else if ( item->type() == SubgroupItem ) {
+            info = tr( "%1, %2, frames: %3" ).arg( file ).arg( item->text( 0 ) ).arg( item->childCount() );
+        }
+        else {
+            info = tr( "%1, frames: %2" ).arg( file ).arg( _store->load( file )->size() );
+        }
     }
     else {
         for ( const QTreeWidgetItem * child : visibleChildren( item ) ) {
@@ -156,8 +182,11 @@ void ImageBrowser::exportSelection()
     }
     if ( item->type() != FrameItem ) {
         const std::vector<QString> files = filesIn( item );
+        const bool isRange = item->type() == SubgroupItem;
+        const size_t first = isRange ? item->data( 0, frameRole ).toUInt() : 0;
+        const size_t count = isRange ? item->data( 0, countRole ).toUInt() : static_cast<size_t>( -1 );
         exportToFolder( this, tr( "Choose where to export, each file gets its own folder" ), files.size(),
-                        [&]( const size_t i, const std::filesystem::path & dir ) { h2::exportImages( _store->data(), _store->palette(), files[i].toStdString(), dir ); } );
+                        [&]( const size_t i, const std::filesystem::path & dir ) { h2::exportImages( _store->data(), _store->palette(), files[i].toStdString(), dir, first, count ); } );
         return;
     }
 

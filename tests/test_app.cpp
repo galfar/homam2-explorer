@@ -286,9 +286,15 @@ namespace
     {
         MapBrowser * browser = window.maps();
         window.findChild<QTabWidget *>()->setCurrentWidget( browser );
-        CHECK( browser->tree()->topLevelItemCount() == ( demo ? 2 : 5 ) );
+        CHECK( browser->tree()->topLevelItemCount() == ( demo ? 2 : 9 ) );
         select( window, browser, "Maps for fheroes2", "maps" );
         CHECK( browser->findChild<Gallery *>()->model()->rowCount() >= 13 );
+
+        if ( !demo ) {
+            select( window, browser, "Campaign: Archibald", "maps_campaign" );
+            CHECK( browser->tree()->currentItem()->childCount() == 12 );
+            select( window, browser, "First Blood", "map_campaign" );
+        }
 
         select( window, browser, "Broken Alliance", "map" );
         auto * view = browser->findChild<MapView *>();
@@ -608,7 +614,18 @@ int main( int argc, char ** argv )
 
     window.findChild<QTabWidget *>()->setCurrentWidget( window.tiles() );
     if ( QTreeWidgetItem * terrain = select( window, window.tiles(), "GROUND32.TIL", "tiles" ) ) {
-        CHECK( terrain->childCount() == 432 );
+        // One for each kind of terrain.
+        CHECK( terrain->childCount() == 9 );
+        CHECK( window.tiles()->findChild<Gallery *>()->model()->rowCount() == 9 );
+        select( window, window.tiles(), "Lava", "tiles_lava" );
+        CHECK( window.tiles()->findChild<Gallery *>()->model()->rowCount() == 54 );
+        QTemporaryDir target( "test_app_export_XXXXXX" );
+        const QString path = QFileInfo( target.path() ).absoluteFilePath();
+        exportTo( window.tiles(), path );
+        CHECK( QDir( path + "/GROUND32" ).entryList( QDir::Files ).size() == 54 && QFile::exists( path + "/GROUND32/208.png" ) );
+        window.tiles()->findChild<QLineEdit *>()->setText( "lava" );
+        CHECK( !terrain->isHidden() && terrain->child( 0 )->isHidden() && !findItem( window.tiles()->tree(), "Lava" )->isHidden() );
+        window.tiles()->findChild<QLineEdit *>()->clear();
     }
 
     // Opening the folder again replaces everything the browsers refer to.

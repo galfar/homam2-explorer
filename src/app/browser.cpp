@@ -97,7 +97,7 @@ void Browser::clearFilter()
 
 void Browser::applyFilter( const QString & text )
 {
-    filterTree( _tree, text, GroupItem );
+    filterTree( _tree, text, GroupItem, SubgroupItem );
 
     // The gallery shows the same items as the tree.
     if ( QTreeWidgetItem * current = _tree->currentItem(); current != nullptr && current->type() == GroupItem ) {
