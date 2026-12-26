@@ -25,6 +25,7 @@
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPixmap>
+#include <QProgressBar>
 #include <QScrollBar>
 #include <QSettings>
 #include <QSlider>
@@ -186,6 +187,56 @@ namespace
             qInfo() << "third";
         }
         CHECK( readText( path ).count( '\n' ) == 1 && readText( path + ".old" ).contains( "first" ) );
+    }
+
+    // The window shows how far it is, and an unusable folder changes nothing.
+    void testOpening( MainWindow & window, const QString & dir )
+    {
+        auto * bar = window.findChild<QProgressBar *>();
+        int last = -1;
+        int steps = 0;
+        const auto connection = QObject::connect( bar, &QProgressBar::valueChanged, &window, [&]( const int value ) {
+            CHECK( bar->isVisible() && !window.units()->isVisible() );
+            CHECK( value > last );
+            last = value;
+            ++steps;
+            if ( value >= 40 && value < 80 && !QFile::exists( "test_app_images/opening.png" ) ) {
+                capture( window, "opening" );
+            }
+        } );
+        QFile::remove( "test_app_images/opening.png" );
+        CHECK( window.openGameFolder( dir ) );
+        QObject::disconnect( connection );
+        CHECK( steps > 5 && last == 95 );
+        CHECK( !bar->isVisible() && window.units()->isVisible() );
+
+        QTemporaryDir empty( "test_app_empty_XXXXXX" );
+        bool isTold = false;
+        QTimer timer;
+        QObject::connect( &timer, &QTimer::timeout, &window, [&]() {
+            if ( QWidget * box = QApplication::activeModalWidget() ) {
+                isTold = true;
+                box->close();
+            }
+        } );
+        timer.start( 10 );
+        CHECK( !window.openGameFolder( empty.path() ) );
+        CHECK( isTold && !bar->isVisible() && window.units()->isVisible() );
+    }
+
+    // Has to come last because no event loop runs after that.
+    void testClosingWhileOpening( MainWindow & window, const QString & dir )
+    {
+        auto * bar = window.findChild<QProgressBar *>();
+        QObject::connect( bar, &QProgressBar::valueChanged, &window, []( const int value ) {
+            if ( value > 0 ) {
+                QApplication::exit();
+            }
+        } );
+        CHECK( !window.openGameFolder( dir ) );
+        CHECK( bar->value() < 95 );
+        CHECK( !bar->isVisible() && window.findChild<QTabWidget *>()->isVisible() );
+        capture( window, "closed" );
     }
 
     void testTimings( MainWindow & window )
@@ -714,7 +765,7 @@ int main( int argc, char ** argv )
         return failures == 0 ? 77 : 1;
     }
 
-    CHECK( window.openGameFolder( dir ) );
+    testOpening( window, dir );
     testTimings( window );
 
     // Shows how long everything below takes.
@@ -780,6 +831,7 @@ int main( int argc, char ** argv )
     // Opening the folder again replaces everything the browsers refer to.
     CHECK( window.openGameFolder( dir ) );
     capture( window, "reopened" );
+    testClosingWhileOpening( window, dir );
 
     return failures == 0 ? 0 : 1;
 }

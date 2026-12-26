@@ -80,11 +80,12 @@ int main( int argc, char ** argv )
     const QString dir = findGameFolder( arguments.positionalArguments().value( 0 ) );
 
     MainWindow window;
+    if ( !dir.isEmpty() ) {
+        // Not right now, because closing the window can only end the opening when the program runs already.
+        window.openGameFolderLater( dir );
+    }
     window.show();
     logWhenPainted( &window, "Start", time );
-    if ( !dir.isEmpty() ) {
-        window.openGameFolder( dir );
-    }
     const int result = QApplication::exec();
     qInfo() << "Closed after" << time.elapsed() / 1000 << "seconds, exit code" << result;
     return result;

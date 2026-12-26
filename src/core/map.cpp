@@ -136,27 +136,30 @@ namespace
         return file;
     }
 
-    // The groups are first those of the campaigns, then one for each format.
-    void addMaps( const fs::path & dir, std::vector<h2::MapGroup> & groups )
+    void findMapFiles( const fs::path & dir, std::vector<fs::path> & files )
     {
         std::error_code ec;
         for ( fs::directory_iterator it( dir, ec ), end; !ec && it != end; it.increment( ec ) ) {
-            const size_t format = formatOf( it->path() );
-            if ( format == formats.size() ) {
-                continue;
+            if ( h2::isMapFile( it->path() ) ) {
+                files.push_back( it->path() );
             }
-            const std::optional<Scenario> scenario = scenarioOf( it->path() );
-            std::vector<h2::MapFile> & maps = groups[scenario ? static_cast<size_t>( scenario->campaign ) : campaignCount + format].maps;
-            const std::string id = idOf( it->path() );
-            if ( std::any_of( maps.begin(), maps.end(), [&id]( const h2::MapFile & map ) { return map.id == id; } ) ) {
-                continue;
-            }
-            try {
-                maps.push_back( readHeader( it->path() ) );
-            }
-            catch ( const std::runtime_error & ) {
-                // Not worth to stop for, there can be anything in this folder.
-            }
+        }
+    }
+
+    // The groups are first those of the campaigns, then one for each format.
+    void addMap( const fs::path & path, std::vector<h2::MapGroup> & groups )
+    {
+        const std::optional<Scenario> scenario = scenarioOf( path );
+        std::vector<h2::MapFile> & maps = groups[scenario ? static_cast<size_t>( scenario->campaign ) : campaignCount + formatOf( path )].maps;
+        const std::string id = idOf( path );
+        if ( std::any_of( maps.begin(), maps.end(), [&id]( const h2::MapFile & map ) { return map.id == id; } ) ) {
+            return;
+        }
+        try {
+            maps.push_back( readHeader( path ) );
+        }
+        catch ( const std::runtime_error & ) {
+            // Not worth to stop for, there can be anything in this folder.
         }
     }
 
@@ -270,7 +273,7 @@ namespace h2
         return it == tile.ground.rend() ? nullptr : &*it;
     }
 
-    std::vector<MapGroup> mapCatalog( const GameData & data )
+    std::vector<MapGroup> mapCatalog( const GameData & data, const MapProgress & progress )
     {
         std::vector<MapGroup> groups;
         for ( int i = 0; i < campaignCount; ++i ) {
@@ -279,10 +282,18 @@ namespace h2
         for ( const Format & format : formats ) {
             groups.push_back( { format.title, {} } );
         }
+
+        std::vector<fs::path> files;
         if ( const fs::path dir = detail::findChild( data.gameDir(), "maps" ); !dir.empty() ) {
-            addMaps( dir, groups );
+            findMapFiles( dir, files );
         }
-        addMaps( detail::programDir() / "files" / "maps", groups );
+        findMapFiles( detail::programDir() / "files" / "maps", files );
+        for ( size_t i = 0; i < files.size(); ++i ) {
+            if ( progress ) {
+                progress( i, files.size() );
+            }
+            addMap( files[i], groups );
+        }
 
         for ( MapGroup & group : groups ) {
             // The file names of campaign maps are in the order in which they are played.

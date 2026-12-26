@@ -11,6 +11,8 @@ class ImageStore;
 class MapBrowser;
 class MediaBrowser;
 class QAction;
+class QLabel;
+class QProgressBar;
 class QStackedWidget;
 class QTabWidget;
 class UnitBrowser;
@@ -23,8 +25,13 @@ public:
     explicit MainWindow( QWidget * parent = nullptr );
     ~MainWindow() override;
 
+    // Shows the progress until everything is there, meanwhile the window stays responsive.
     // Shows an error message and returns false if the folder has no usable game data.
+    // Also returns false if the program is closed before the end.
     bool openGameFolder( const QString & dir );
+
+    // Does the same as soon as the event loop runs. Call it before show(), so that the start page never appears.
+    void openGameFolderLater( const QString & dir );
 
     UnitBrowser * units() const
     {
@@ -78,9 +85,16 @@ public:
 
 private:
     void chooseGameFolder();
+    void beginProgress( const QString & dir );
+    void endProgress();
+    void showProgress( const QString & step, int percent );
 
     std::unique_ptr<ImageStore> _store;
     QStackedWidget * _pages;
+    QWidget * _progressPage;
+    QLabel * _progressTitle;
+    QLabel * _progressStep;
+    QProgressBar * _progressBar;
     QTabWidget * _tabs;
     UnitBrowser * _units;
     AssetBrowser * _spells;
@@ -92,6 +106,7 @@ private:
     MediaBrowser * _videos;
     ImageBrowser * _sprites;
     ImageBrowser * _tiles;
+    QAction * _open;
     QAction * _export;
     QElapsedTimer _tabTimer; // valid between a click on a tab and the change
 };

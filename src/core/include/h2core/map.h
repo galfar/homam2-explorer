@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <filesystem>
+#include <functional>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -59,7 +60,9 @@ namespace h2
     };
 
     // The maps in the MAPS folder of the game and those that come with fheroes2. Unreadable files are left out.
-    std::vector<MapGroup> mapCatalog( const GameData & data );
+    // This reads a part of every file, so 'progress' is called before each one. Exceptions from it end the search.
+    using MapProgress = std::function<void( size_t done, size_t total )>;
+    std::vector<MapGroup> mapCatalog( const GameData & data, const MapProgress & progress = {} );
 
     // Finds a map by ID, file name or title, ignoring case. Returns nullptr if there is none.
     const MapFile * findMap( const std::vector<MapGroup> & catalog, std::string_view name );

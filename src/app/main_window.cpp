@@ -1,21 +1,26 @@
 #include "main_window.h"
 
+#include <atomic>
 #include <exception>
+#include <memory>
 #include <utility>
 #include <vector>
 
 #include <QDebug>
 #include <QDir>
 #include <QElapsedTimer>
+#include <QEventLoop>
 #include <QFileDialog>
 #include <QLabel>
 #include <QMenuBar>
 #include <QMessageBox>
+#include <QProgressBar>
 #include <QPushButton>
 #include <QSettings>
 #include <QStackedWidget>
 #include <QTabBar>
 #include <QTabWidget>
+#include <QThread>
 #include <QVBoxLayout>
 
 #include "asset_browser.h"
@@ -39,11 +44,64 @@ namespace
         const StepTiming timing( step, 1, __FILE__, line );
         return function();
     }
+
+    // Everything that the tabs show.
+    struct Contents
+    {
+        std::unique_ptr<ImageStore> store;
+        std::vector<h2::AssetGroup> spells;
+        std::vector<h2::AssetGroup> artifacts;
+        std::vector<h2::AssetGroup> mapObjects;
+        std::vector<h2::MapGroup> maps;
+        std::vector<h2::MediaGroup> sounds;
+        std::vector<h2::MediaGroup> music;
+        std::vector<h2::MediaGroup> videos;
+        h2::ImageGroup sprites;
+        h2::ImageGroup tiles;
+    };
+
+    // 'progress' gets a description and the percentage that is done. Exceptions from it end the loading.
+    template <typename Progress>
+    Contents loadContents( const QString & dir, const Progress & progress )
+    {
+        // Reading the maps takes most of the time by far, then come the videos.
+        constexpr int mapsBegin = 5;
+        constexpr int mapsEnd = 80;
+
+        Contents contents;
+        progress( MainWindow::tr( "Opening the archives…" ), 0 );
+        contents.store = timed( "Open the archives", [&]() { return std::make_unique<ImageStore>( dir ); } );
+        const h2::GameData & data = contents.store->data();
+        contents.spells = timed( "List spells", [&]() { return h2::spellCatalog( data ); } );
+        contents.artifacts = timed( "List artifacts", [&]() { return h2::artifactCatalog( data ); } );
+        contents.mapObjects = timed( "List map objects", [&]() { return h2::mapObjectCatalog( data ); } );
+        contents.maps = timed( "List maps", [&]() {
+            return h2::mapCatalog( data, [&]( const size_t done, const size_t total ) {
+                progress( MainWindow::tr( "Reading map %1 of %2…" ).arg( done + 1 ).arg( total ),
+                          mapsBegin + static_cast<int>( done * ( mapsEnd - mapsBegin ) / total ) );
+            } );
+        } );
+        progress( MainWindow::tr( "Looking for sounds, music and videos…" ), mapsEnd );
+        contents.sounds = timed( "List sounds", [&]() { return h2::soundCatalog( data ); } );
+        contents.music = timed( "List music", [&]() { return h2::musicCatalog( data ); } );
+        contents.videos = timed( "List videos", [&]() { return h2::videoCatalog( data ); } );
+        progress( MainWindow::tr( "Listing the images…" ), 95 );
+        contents.sprites = timed( "List sprites", [&]() { return h2::spriteCatalog( data ); } );
+        contents.tiles = timed( "List tiles", [&]() { return h2::tileCatalog( data ); } );
+        return contents;
+    }
+
+    struct Cancelled
+    {};
 }
 
 MainWindow::MainWindow( QWidget * parent )
     : QMainWindow( parent )
     , _pages( new QStackedWidget )
+    , _progressPage( new QWidget )
+    , _progressTitle( new QLabel )
+    , _progressStep( new QLabel )
+    , _progressBar( new QProgressBar )
     , _tabs( new QTabWidget )
     , _units( new UnitBrowser )
     , _spells( new AssetBrowser )
@@ -67,6 +125,15 @@ MainWindow::MainWindow( QWidget * parent )
     startLayout->addWidget( startButton, 0, Qt::AlignCenter );
     startLayout->addStretch();
 
+    auto * progressLayout = new QVBoxLayout( _progressPage );
+    _progressBar->setFixedWidth( 400 );
+    _progressBar->setTextVisible( false );
+    progressLayout->addStretch();
+    progressLayout->addWidget( _progressTitle, 0, Qt::AlignCenter );
+    progressLayout->addWidget( _progressBar, 0, Qt::AlignCenter );
+    progressLayout->addWidget( _progressStep, 0, Qt::AlignCenter );
+    progressLayout->addStretch();
+
     _tabs->addTab( _units, tr( "Units" ) );
     _tabs->addTab( _spells, tr( "Spells" ) );
     _tabs->addTab( _artifacts, tr( "Artifacts" ) );
@@ -78,12 +145,14 @@ MainWindow::MainWindow( QWidget * parent )
     _tabs->addTab( _sprites, tr( "Sprites" ) );
     _tabs->addTab( _tiles, tr( "Tiles" ) );
     _pages->addWidget( start );
+    _pages->addWidget( _progressPage );
     _pages->addWidget( _tabs );
     setCentralWidget( _pages );
 
     QMenu * file = menuBar()->addMenu( tr( "&File" ) );
     // Shortcuts are set separately because Qt before 6.3 has no addAction() that takes them in this order.
-    file->addAction( tr( "&Open game folder…" ), this, &MainWindow::chooseGameFolder )->setShortcut( QKeySequence::Open );
+    _open = file->addAction( tr( "&Open game folder…" ), this, &MainWindow::chooseGameFolder );
+    _open->setShortcut( QKeySequence::Open );
     _export = file->addAction( tr( "&Export selection…" ), this, [this]() { static_cast<Browser *>( _tabs->currentWidget() )->exportSelection(); } );
     _export->setShortcut( QKeySequence( Qt::CTRL | Qt::Key_E ) );
     _export->setEnabled( false );
@@ -113,44 +182,107 @@ bool MainWindow::openGameFolder( const QString & dir )
 {
     QElapsedTimer time;
     time.start();
+
+    // This also hides the tabs. Hidden views do nothing, so only the thread below uses the game data.
+    beginProgress( dir );
+
+    Contents contents;
+    std::exception_ptr error;
+    std::atomic<bool> isCancelled = false;
+    const std::unique_ptr<QThread> thread( QThread::create( [&]() {
+        try {
+            contents = loadContents( dir, [&]( const QString & step, const int percent ) {
+                if ( isCancelled ) {
+                    throw Cancelled{};
+                }
+                QMetaObject::invokeMethod( this, [this, step, percent]() { showProgress( step, percent ); }, Qt::QueuedConnection );
+            } );
+        }
+        catch ( ... ) {
+            error = std::current_exception();
+        }
+    } ) );
+
+    QEventLoop loop;
+    bool isFinished = false;
+    connect( thread.get(), &QThread::finished, &loop, [&]() {
+        isFinished = true;
+        loop.quit();
+    } );
+    thread->start();
+    // Closing the program ends this loop early.
+    loop.exec();
+    isCancelled = !isFinished;
+    thread->wait();
+
+    if ( !isFinished ) {
+        qInfo().noquote() << "Closed while opening the game folder" << QDir::toNativeSeparators( dir );
+        endProgress();
+        return false;
+    }
+
     try {
-        auto store = timed( "Open the archives", [&]() { return std::make_unique<ImageStore>( dir ); } );
-        std::vector<h2::AssetGroup> spells = timed( "List spells", [&]() { return h2::spellCatalog( store->data() ); } );
-        std::vector<h2::AssetGroup> artifacts = timed( "List artifacts", [&]() { return h2::artifactCatalog( store->data() ); } );
-        std::vector<h2::AssetGroup> mapObjects = timed( "List map objects", [&]() { return h2::mapObjectCatalog( store->data() ); } );
-        std::vector<h2::MapGroup> maps = timed( "List maps", [&]() { return h2::mapCatalog( store->data() ); } );
-        std::vector<h2::MediaGroup> sounds = timed( "List sounds", [&]() { return h2::soundCatalog( store->data() ); } );
-        std::vector<h2::MediaGroup> music = timed( "List music", [&]() { return h2::musicCatalog( store->data() ); } );
-        std::vector<h2::MediaGroup> videos = timed( "List videos", [&]() { return h2::videoCatalog( store->data() ); } );
-        const h2::ImageGroup sprites = timed( "List sprites", [&]() { return h2::spriteCatalog( store->data() ); } );
-        const h2::ImageGroup tiles = timed( "List tiles", [&]() { return h2::tileCatalog( store->data() ); } );
+        if ( error ) {
+            std::rethrow_exception( error );
+        }
 
         const StepTiming timing( "Fill the tabs" );
         // The old store has to stay alive until no browser uses it.
-        _units->setStore( store.get() );
-        _spells->setContents( store.get(), std::move( spells ) );
-        _artifacts->setContents( store.get(), std::move( artifacts ) );
-        _mapObjects->setContents( store.get(), std::move( mapObjects ) );
-        _maps->setContents( store.get(), std::move( maps ) );
-        _sounds->setContents( std::move( sounds ) );
-        _music->setContents( std::move( music ) );
-        _videos->setContents( std::move( videos ) );
-        _sprites->setContents( store.get(), sprites );
-        _tiles->setContents( store.get(), tiles );
-        _store = std::move( store );
+        ImageStore * const store = contents.store.get();
+        _units->setStore( store );
+        _spells->setContents( store, std::move( contents.spells ) );
+        _artifacts->setContents( store, std::move( contents.artifacts ) );
+        _mapObjects->setContents( store, std::move( contents.mapObjects ) );
+        _maps->setContents( store, std::move( contents.maps ) );
+        _sounds->setContents( std::move( contents.sounds ) );
+        _music->setContents( std::move( contents.music ) );
+        _videos->setContents( std::move( contents.videos ) );
+        _sprites->setContents( store, contents.sprites );
+        _tiles->setContents( store, contents.tiles );
+        _store = std::move( contents.store );
     }
-    catch ( const std::exception & error ) {
-        qWarning().noquote() << "Cannot open the game folder" << QDir::toNativeSeparators( dir ) + ":" << QString::fromStdString( error.what() );
-        QMessageBox::warning( this, tr( "Cannot open the game folder" ), QString::fromStdString( error.what() ) );
+    catch ( const std::exception & exception ) {
+        const QString reason = QString::fromStdString( exception.what() );
+        qWarning().noquote() << "Cannot open the game folder" << QDir::toNativeSeparators( dir ) + ":" << reason;
+        endProgress();
+        QMessageBox::warning( this, tr( "Cannot open the game folder" ), reason );
         return false;
     }
 
     qInfo().noquote() << "Opened the game folder" << QDir::toNativeSeparators( dir ) << "in" << elapsedText( time ) + ", The Price of Loyalty:"
                       << ( _store->data().hasPriceOfLoyalty() ? "yes" : "no" );
-    _pages->setCurrentWidget( _tabs );
-    _export->setEnabled( true );
+    endProgress();
     setWindowTitle( tr( "%1 - HoMaM2 Explorer" ).arg( QDir::toNativeSeparators( dir ) ) );
     return true;
+}
+
+void MainWindow::openGameFolderLater( const QString & dir )
+{
+    beginProgress( dir );
+    QMetaObject::invokeMethod( this, [this, dir]() { openGameFolder( dir ); }, Qt::QueuedConnection );
+}
+
+void MainWindow::beginProgress( const QString & dir )
+{
+    _open->setEnabled( false );
+    _export->setEnabled( false );
+    _progressTitle->setText( tr( "Opening %1" ).arg( QDir::toNativeSeparators( dir ) ) );
+    _pages->setCurrentWidget( _progressPage );
+    showProgress( {}, 0 );
+}
+
+// Shows the tabs if a folder is open, otherwise the start page.
+void MainWindow::endProgress()
+{
+    _open->setEnabled( true );
+    _export->setEnabled( _store != nullptr );
+    _pages->setCurrentIndex( _store != nullptr ? _pages->indexOf( _tabs ) : 0 );
+}
+
+void MainWindow::showProgress( const QString & step, const int percent )
+{
+    _progressStep->setText( step );
+    _progressBar->setValue( percent );
 }
 
 void MainWindow::chooseGameFolder()

@@ -66,7 +66,7 @@ namespace h2
 
     // An installed copy of the game.
     //
-    // fheroes2 keeps its state in unsynchronised globals, so use this class from one thread only.
+    // fheroes2 keeps its state in unsynchronised globals, so use this class from one thread at a time only.
     // Variant::Fheroes2 works with a single game folder per process and throws if it is used with another.
     // It also needs fheroes2's own file files/data/resurrection.h2d next to the program.
     class GameData
