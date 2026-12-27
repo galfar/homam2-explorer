@@ -23,6 +23,7 @@
 #include <QThread>
 #include <QVBoxLayout>
 
+#include "about_dialog.h"
 #include "asset_browser.h"
 #include "h2core/asset.h"
 #include "h2core/catalog.h"
@@ -159,6 +160,10 @@ MainWindow::MainWindow( QWidget * parent )
     _export->setEnabled( false );
     file->addSeparator();
     file->addAction( tr( "&Quit" ), this, &QWidget::close )->setShortcut( QKeySequence::Quit );
+
+    QMenu * help = menuBar()->addMenu( tr( "&Help" ) );
+    // macOS shows it in the menu of the program instead.
+    help->addAction( tr( "&About HoMaM2 Explorer" ), this, [this]() { showAbout( this ); } )->setMenuRole( QAction::AboutRole );
 
     connect( startButton, &QPushButton::clicked, this, &MainWindow::chooseGameFolder );
 

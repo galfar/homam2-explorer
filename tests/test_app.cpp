@@ -5,6 +5,7 @@
 #include <stdexcept>
 #include <vector>
 
+#include <QAction>
 #include <QApplication>
 #include <QBackingStore>
 #include <QComboBox>
@@ -23,10 +24,12 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QListWidget>
+#include <QMessageBox>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPixmap>
 #include <QProgressBar>
+#include <QRegularExpression>
 #include <QScrollBar>
 #include <QSettings>
 #include <QSlider>
@@ -210,6 +213,27 @@ namespace
         logProblem( "Cat", std::runtime_error( "no frame" ) );
         CHECK( readText( path ).count( '\n' ) == 4 );
         forgetProblems();
+    }
+
+    void testAbout( MainWindow & window )
+    {
+        QString text;
+        QTimer::singleShot( 0, &window, [&text]() {
+            if ( auto * box = qobject_cast<QMessageBox *>( QApplication::activeModalWidget() ) ) {
+                text = box->text() + box->informativeText();
+                box->grab().save( "test_app_images/about.png" );
+                box->close();
+            }
+        } );
+        for ( QAction * action : window.findChildren<QAction *>() ) {
+            if ( action->menuRole() == QAction::AboutRole ) {
+                action->trigger();
+            }
+        }
+        for ( const char * expected : { "9.8.7", "fheroes2</a> 1.", "Marek Mauder", "https://github.com/galfar/homam2-explorer", "GNU General Public License" } ) {
+            CHECK( text.contains( expected ) );
+        }
+        CHECK( text.contains( QRegularExpression( "9\\.8\\.7 \\(built on 20\\d\\d-\\d\\d-\\d\\d\\)" ) ) );
     }
 
     // The window shows how far it is, and an unusable folder changes nothing.
@@ -779,6 +803,8 @@ int main( int argc, char ** argv )
     window.setAttribute( Qt::WA_DontShowOnScreen );
     window.show();
     capture( window, "start" );
+    QApplication::setApplicationVersion( "9.8.7" );
+    testAbout( window );
     testSound();
     testPartialPainting();
     testLog();

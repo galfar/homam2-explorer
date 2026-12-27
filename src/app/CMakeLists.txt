@@ -2,6 +2,8 @@ set(CMAKE_AUTOMOC ON)
 
 # A library, so that tests can use the widgets too.
 add_library(h2app STATIC
+  about_dialog.cpp
+  about_dialog.h
   asset_browser.cpp
   asset_browser.h
   asset_view.cpp
@@ -54,6 +56,15 @@ add_library(h2app STATIC
 
 target_include_directories(h2app PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(h2app PUBLIC h2core h2export Qt6::Widgets PRIVATE SDL2::SDL2 SDL2_mixer::SDL2_mixer h2_warnings)
+
+# __DATE__ would be the day on which the file that uses it was last compiled.
+set(build_date_dir ${CMAKE_CURRENT_BINARY_DIR}/generated)
+add_custom_target(h2_build_date
+  COMMAND ${CMAKE_COMMAND} -DOUTPUT=${build_date_dir}/build_date.h -P ${CMAKE_SOURCE_DIR}/cmake/build_date.cmake
+  BYPRODUCTS ${build_date_dir}/build_date.h
+  VERBATIM)
+add_dependencies(h2app h2_build_date)
+target_include_directories(h2app PRIVATE ${build_date_dir})
 
 add_executable(h2explorer WIN32 MACOSX_BUNDLE main.cpp)
 target_link_libraries(h2explorer PRIVATE h2app h2_warnings)
