@@ -116,7 +116,7 @@ namespace
         }
         std::cout << "  " << message << '\n';
         CHECK( message.find( "newer.fh2m: " ) == 0 && message.find( "format version 777," ) != std::string::npos );
-        CHECK( message.find( "up to 13" ) != std::string::npos ); // changes with the version of fheroes2
+        CHECK( message.find( "up to 14" ) != std::string::npos ); // changes with the version of fheroes2
         fs::remove( newer );
     }
 

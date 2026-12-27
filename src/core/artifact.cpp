@@ -1,5 +1,6 @@
 #include "artifact.h"
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <string>
@@ -14,7 +15,12 @@
 
 namespace
 {
-    constexpr std::array<const char *, 6> groupTitles = { "Ultimate", "Major", "Minor", "Treasure", "Special", "Price of Loyalty" };
+    constexpr std::array<const char *, 7> groupTitles = { "Ultimate", "Major", "Minor", "Treasure", "Special", "Price of Loyalty", "Added by fheroes2" };
+
+    bool isFromFheroes2( const Artifact & artifact )
+    {
+        return artifact.Level() == Artifact::ART_TYPE_RESURRECTION;
+    }
 
     size_t groupOf( const Artifact & artifact )
     {
@@ -31,6 +37,8 @@ namespace
             return 2;
         case Artifact::ART_LEVEL_TREASURE:
             return 3;
+        case Artifact::ART_TYPE_RESURRECTION:
+            return 6;
         default:
             return 4;
         }
@@ -57,6 +65,7 @@ namespace
     {
         // For artifacts of the expansion, Level() depends on the map that is played.
         const bool isExpansion = fheroes2::isPriceOfLoyaltyArtifact( artifact.GetID() );
+        const bool isNew = isFromFheroes2( artifact );
 
         h2::Asset asset;
         asset.name = artifact.GetName();
@@ -64,14 +73,16 @@ namespace
         asset.description = artifact.GetDescription();
         asset.properties = { { "Class", className( isExpansion ? artifact.LoyaltyLevel() : artifact.Level() ) },
                              { "Cursed", artifact.containsCurses() ? "yes" : "no" },
-                             { "Game", isExpansion ? "The Price of Loyalty" : "The Succession Wars" } };
+                             { "Game", isNew ? "fheroes2" : isExpansion ? "The Price of Loyalty" : "The Succession Wars" } };
         // Some artifacts are never found on the map.
         if ( const char * text = fheroes2::getArtifactData( artifact.GetID() ).untranslatedDiscoveryEventDescription; text != nullptr && *text != '\0' ) {
             asset.properties.push_back( { "When found", text } );
         }
 
-        asset.pictures = { { "icon", h2::Variant::Original, { { "ARTIFACT.ICN", static_cast<int>( artifact.IndexSprite64() ) } } },
-                           { "small-icon", h2::Variant::Original, { { "ARTFX.ICN", static_cast<int>( artifact.IndexSprite32() ) } } } };
+        // The original icon files do not have what fheroes2 has added.
+        const h2::Variant variant = isNew ? h2::Variant::Fheroes2 : h2::Variant::Original;
+        asset.pictures = { { "icon", variant, { { "ARTIFACT.ICN", static_cast<int>( artifact.IndexSprite64() ) } } },
+                           { "small-icon", variant, { { "ARTFX.ICN", static_cast<int>( artifact.IndexSprite32() ) } } } };
         for ( const Maps::ObjectInfo & object : Maps::getObjectsByGroup( Maps::ObjectGroup::ADVENTURE_ARTIFACTS ) ) {
             if ( object.metadata[0] == static_cast<uint32_t>( artifact.GetID() ) ) {
                 asset.pictures.push_back( h2::detail::objectPicture( object ) );
@@ -92,7 +103,9 @@ namespace h2
         detail::AdditionFinder additions( data );
         for ( int id = Artifact::UNKNOWN + 1; id < Artifact::ARTIFACT_COUNT; ++id ) {
             const Artifact artifact( id );
-            if ( artifact.isValid() && ( data.hasPriceOfLoyalty() || !fheroes2::isPriceOfLoyaltyArtifact( id ) ) ) {
+            // fheroes2 adds its icons only to the icon files of the expansion.
+            const bool needsExpansion = fheroes2::isPriceOfLoyaltyArtifact( id ) || isFromFheroes2( artifact );
+            if ( artifact.isValid() && ( data.hasPriceOfLoyalty() || !needsExpansion ) ) {
                 Asset asset = convertArtifact( artifact );
                 if ( const detail::Additions found = additions.find( asset ); found != detail::Additions::None ) {
                     asset.properties.insert( asset.properties.begin(), found == detail::Additions::All ? detail::newKind() : detail::someNewImages() );
@@ -100,9 +113,7 @@ namespace h2
                 groups[groupOf( artifact )].assets.push_back( std::move( asset ) );
             }
         }
-        if ( !data.hasPriceOfLoyalty() ) {
-            groups.pop_back();
-        }
+        groups.erase( std::remove_if( groups.begin(), groups.end(), []( const AssetGroup & group ) { return group.assets.empty(); } ), groups.end() );
         return groups;
     }
 }

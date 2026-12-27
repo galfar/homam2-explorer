@@ -1,7 +1,7 @@
 # HoMaM2 Explorer: feasibility and architecture
 
 Status: all milestones are done. The findings below are from 2026-12-25 and refer to fheroes2 `master` at `89bd46b`.
-The submodule is pinned to release 1.1.18.
+The submodule is pinned to release 1.1.19.
 
 ## Verdict
 
@@ -36,11 +36,12 @@ Milestone 1 added a check that all 986 image files (15,654 images) of the GOG re
 Milestone 2 added a check that every frame used by the animations exists, for all units and both variants. fheroes2
 corrects the sprites of six units: Swordsman, Master Swordsman, Champion, Phoenix, Iron Golem and Steel Golem.
 
-Milestone 4 added a check that all 65 spells, 99 artifacts and 1,310 map objects have complete pictures at every animation step.
+Milestone 4 added a check that all 65 spells, 100 artifacts and 1,313 map objects have complete pictures at every animation step.
 
 Milestone 5 loads all 149 maps of the GOG release and the 13 of fheroes2. Every one was also drawn with the renderer of
 fheroes2's own map editor, in a temporary program that is not part of this repository: **all 162 pictures were identical
 to ours, pixel by pixel**. That comparison covered one animation step per map, a different one for most of them.
+It was repeated with fheroes2 1.1.19, with the same result, also for a generated map full of the objects that this version adds.
 
 Milestone 3 decodes all 180 videos of the GOG release, 174 of them from its CD image. All were exported and compared with
 FFmpeg's own decoder for the original files: **every picture and every sound sample was identical**
@@ -191,10 +192,10 @@ fall back, because it would show original sprites as corrected ones.
 **Recognizing additions.** fheroes2 appends its images to those of the original files. A picture part whose frame number is beyond
 the end of the original file is therefore an addition. Assets that have any get one more property, all others are original:
 
-| Property | When | Map objects in 1.1.18 |
+| Property | When | Map objects in 1.1.19 |
 |---|---|---|
-| Origin: added by fheroes2 | All images are additions, and the object type is above `MP2::OBJ_RESURRECTION_OBJECT_TYPE` or it is an artifact | 3, such as the Black Cat |
-| Origin: variant added by fheroes2 | All images are additions, but the type is an original one. Also abandoned mines and observation towers with some additions | 14, such as Stone Liths 4 |
+| Origin: added by fheroes2 | All images are additions, and the object type is above `MP2::OBJ_RESURRECTION_OBJECT_TYPE` or it is an artifact | 4, such as the Black Cat |
+| Origin: variant added by fheroes2 | All images are additions, but the type is an original one. Also abandoned mines and observation towers with some additions | 16, such as Stone Liths 4 |
 | Images: partly from fheroes2 | Some images are additions. fheroes2 has repaired or completed an original object | 75, such as the Sphinx and many roads |
 
 - The object type alone is not enough: new variants of original objects keep the old type, and two lakes have a new type and only
@@ -202,9 +203,12 @@ the end of the original file is therefore an addition. Assets that have any get 
 - New variants that reuse original images look like repaired objects, so `addOrigin()` in `map_object.cpp` lists their types.
 - Images that fheroes2 changes in place are not recognized.
 
-When bumping the submodule, check these: the numbers in `test_assets.cpp` and `test_maps.cpp`, the types that `addOrigin()` lists, and the icons of new artifacts. Icons
-are read from the original files, which do not have those that fheroes2 adds. The Scroll of the Depths of 1.1.19 is the first such
-artifact.
+Icons are read from the original files, which do not have those that fheroes2 adds. Artifacts of the level `ART_TYPE_RESURRECTION`
+therefore use the fheroes2 variant, and are left out without the expansion, because fheroes2 extends only its icon files. The first
+one is the Scroll of the Depths of 1.1.19. The map editor cannot place it yet, so it has no picture of the map.
+
+When bumping the submodule, check these: the numbers in `test_assets.cpp`, `test_maps.cpp` and `test_app.cpp`, the types that
+`addOrigin()` lists, the icons of new artifacts, and how maps are drawn compared with fheroes2's map editor.
 
 ### Problems in the log
 

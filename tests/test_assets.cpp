@@ -110,11 +110,11 @@ int main()
         const std::vector<h2::AssetGroup> spells = h2::spellCatalog( data );
         CHECK( checkCatalog( spells, sprites, ids, demo ) == 65 );
         const std::vector<h2::AssetGroup> artifacts = h2::artifactCatalog( data );
-        CHECK( checkCatalog( artifacts, sprites, ids, demo ) == ( data.hasPriceOfLoyalty() ? 99 : 82 ) );
+        CHECK( checkCatalog( artifacts, sprites, ids, demo ) == ( data.hasPriceOfLoyalty() ? 100 : 82 ) );
         const size_t objectCount = checkCatalog( objects, sprites, ids, demo );
         std::cout << "Map objects: " << objectCount << '\n';
         // Those without the expansion's files are left out.
-        CHECK( objectCount == 1310 || ( !data.hasPriceOfLoyalty() && objectCount > 1000 ) );
+        CHECK( objectCount == 1313 || ( !data.hasPriceOfLoyalty() && objectCount > 1000 ) );
 
         const h2::Asset * lightning = h2::findAsset( spells, "Chain Lightning" );
         CHECK( lightning != nullptr && lightning == h2::findAsset( spells, "chain-lightning" ) );
@@ -150,6 +150,10 @@ int main()
         };
         checkMark( objects, "Black Cat", newKind );
         checkMark( objects, "Barrel", newKind );
+        checkMark( objects, "Abyss", newKind );
+        checkMark( objects, "Witch Doctor's Hut 1", {} );
+        checkMark( objects, "Witch Doctor's Hut 2", newVariant );
+        checkMark( objects, "Mercenary Camp 2", newVariant );
         checkMark( objects, "Magic Book", newKind ); // the original game has none on the map
         checkMark( objects, "Stone Liths 4", newVariant );
         checkMark( objects, "Observation Tower 1", {} );
@@ -160,6 +164,9 @@ int main()
         checkMark( objects, "Gold Mine 1", {} );
         checkMark( artifacts, "Magic Book", someImages ); // its icons are original
         checkMark( artifacts, "Golden Bow", {} );
+        if ( data.hasPriceOfLoyalty() ) {
+            checkMark( artifacts, "Scroll of the Depths", newKind );
+        }
         std::map<std::string, int> marks;
         for ( const h2::AssetGroup & group : objects ) {
             for ( const h2::Asset & asset : group.assets ) {
@@ -167,7 +174,7 @@ int main()
             }
         }
         std::cout << "New map objects: " << marks[newKind] << ", new variants: " << marks[newVariant] << ", new images: " << marks[someImages] << '\n';
-        CHECK( marks[newKind] == 3 && marks[newVariant] == 14 && marks[someImages] == 75 );
+        CHECK( marks[newKind] == 4 && marks[newVariant] == 16 && marks[someImages] == 75 );
         CHECK( h2::findAsset( objects, "no such object" ) == nullptr );
     }
     catch ( const std::exception & error ) {

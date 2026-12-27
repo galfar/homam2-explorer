@@ -372,7 +372,7 @@ namespace
 
         select( window, window.mapObjects(), "Water objects", "objects_exported" );
         exportTo( window.mapObjects(), path );
-        CHECK( QDir( path ).entryList( QDir::Dirs | QDir::NoDotAndDotDot ).size() == 1 + ( demo ? 11 : 13 ) );
+        CHECK( QDir( path ).entryList( QDir::Dirs | QDir::NoDotAndDotDot ).size() == 1 + ( demo ? 12 : 14 ) );
     }
 
     // A program that knows nothing about the game must be able to draw an exported map. 'id' is also the name of the folder.

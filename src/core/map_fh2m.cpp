@@ -193,8 +193,8 @@ namespace
         if ( const auto * monster = find( format.monsterMetadata, placed.uid ); monster != nullptr && monster->count > 0 ) {
             object.properties.push_back( { "Count", monster->count } );
         }
-        if ( const auto * resource = find( format.resourceMetadata, placed.uid ); resource != nullptr && resource->count > 0 ) {
-            object.properties.push_back( { "Count", resource->count } );
+        if ( const auto * value = find( format.valueMetadata, placed.uid ); value != nullptr && value->count > 0 ) {
+            object.properties.push_back( { type == MP2::OBJ_ABYSS ? "Radius" : "Count", value->count } );
         }
         if ( const auto * sign = find( format.signMetadata, placed.uid ) ) {
             addText( object.properties, "Text", toUtf8( sign->message ) );
