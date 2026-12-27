@@ -6,6 +6,15 @@ namespace h2
     {
         const auto key = std::make_pair( file, variant );
         const auto it = _files.find( key );
-        return it != _files.end() ? it->second : _files.emplace( key, _data.loadImages( file, variant ) ).first->second;
+        if ( it != _files.end() ) {
+            return it->second;
+        }
+        try {
+            return _files.emplace( key, _data.loadImages( file, variant ) ).first->second;
+        }
+        catch ( const ArtworkError & error ) {
+            _artworkProblem = error.what();
+            return _files.emplace( key, _data.loadImages( file, Variant::Original ) ).first->second;
+        }
     }
 }

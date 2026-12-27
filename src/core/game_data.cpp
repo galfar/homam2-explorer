@@ -84,11 +84,14 @@ namespace
         throw std::runtime_error( std::string( file ) + ": not an ICN file that fheroes2 knows" );
     }
 
+    const std::string noArtwork = "fheroes2's own images are not available: ";
+
     void initEngine( const fs::path & gameDir )
     {
         // fheroes2 caches its search folders and never resets its archives.
         static fs::path openedDir;
         static std::unique_ptr<AGG::AGGInitializer> initializer;
+        static std::string artworkProblem;
 
         if ( initializer ) {
             if ( openedDir != gameDir ) {
@@ -96,6 +99,12 @@ namespace
             }
             return;
         }
+
+        if ( !artworkProblem.empty() ) {
+            throw h2::ArtworkError( artworkProblem );
+        }
+        // fheroes2 would take the file of another installation, which can have the wrong version.
+        h2::checkArtwork();
 
         // fheroes2 looks for all files in this folder first, then next to its own program. Making the first one ours
         // ensures that it finds our resurrection.h2d, even if another version of fheroes2 is installed in the game folder.
@@ -111,10 +120,16 @@ namespace
         std::unique_ptr<AGG::AGGInitializer> created;
         try {
             created = std::make_unique<AGG::AGGInitializer>();
-            const fheroes2::h2d::H2DInitializer ownAssets;
         }
         catch ( const std::logic_error & error ) {
             throw std::runtime_error( std::string( "Cannot start fheroes2: " ) + error.what() );
+        }
+        try {
+            const fheroes2::h2d::H2DInitializer ownAssets;
+        }
+        catch ( const std::logic_error & ) {
+            artworkProblem = noArtwork + "files/data/resurrection.h2d is damaged or belongs to another version of the program";
+            throw h2::ArtworkError( artworkProblem );
         }
 
         // fheroes2 also searches its own install locations, so make sure it picked our folder.
@@ -130,6 +145,14 @@ namespace
 
 namespace h2
 {
+    void checkArtwork()
+    {
+        std::error_code ec;
+        if ( !fs::exists( detail::programDir() / "files" / "data" / "resurrection.h2d", ec ) ) {
+            throw ArtworkError( noArtwork + "files/data/resurrection.h2d is missing next to the program" );
+        }
+    }
+
     GameData::GameData( const fs::path & gameDir )
     {
         std::error_code ec;
@@ -155,11 +178,11 @@ namespace h2
         return std::any_of( _archives.begin(), _archives.end(), [name]( const AggArchive & archive ) { return archive.find( name ) != nullptr; } );
     }
 
-    std::vector<uint8_t> GameData::readFile( const std::string_view name ) const
+    std::vector<uint8_t> GameData::readFile( const std::string_view name, const uint32_t maxSize ) const
     {
         for ( const AggArchive & archive : _archives ) {
             if ( const ArchiveEntry * entry = archive.find( name ) ) {
-                return archive.read( *entry );
+                return archive.read( *entry, maxSize );
             }
         }
         throw std::runtime_error( std::string( name ) + ": not in the game archives" );
@@ -265,7 +288,7 @@ namespace h2
 
     uint32_t GameData::spriteFrameCount( const std::string_view icnName ) const
     {
-        const std::vector<uint8_t> bytes = readFile( icnName );
+        const std::vector<uint8_t> bytes = readFile( icnName, 6 );
         if ( bytes.size() < 6 ) {
             throw std::runtime_error( std::string( icnName ) + ": damaged" );
         }

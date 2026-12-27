@@ -20,6 +20,7 @@ add_library(h2app STATIC
   image_view.h
   log_file.cpp
   log_file.h
+  logger.h
   main_window.cpp
   main_window.h
   map_browser.cpp
@@ -34,6 +35,8 @@ add_library(h2app STATIC
   media_view.h
   music_player.cpp
   music_player.h
+  problem_log.cpp
+  problem_log.h
   property_form.cpp
   property_form.h
   sound_player.cpp

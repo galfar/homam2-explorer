@@ -4,6 +4,7 @@
 #include <cstdlib>
 #include <exception>
 #include <iostream>
+#include <map>
 #include <set>
 #include <string>
 #include <variant>
@@ -127,6 +128,46 @@ int main()
         CHECK( bow != nullptr && bow->pictures.size() == 3 );
 
         CHECK( h2::findAsset( objects, "Gold Mine 1" ) != nullptr );
+
+        // What fheroes2 has added is marked, original images are not mentioned.
+        const auto markOf = []( const h2::Asset & asset ) {
+            for ( const char * name : { "Origin", "Images" } ) {
+                if ( const h2::Property * property = findProperty( asset, name ) ) {
+                    return std::string( name ) + ": " + std::get<std::string>( property->value );
+                }
+            }
+            return std::string{};
+        };
+        const std::string newKind = "Origin: added by fheroes2";
+        const std::string newVariant = "Origin: variant added by fheroes2";
+        const std::string someImages = "Images: partly from fheroes2";
+        const auto checkMark = [&]( const std::vector<h2::AssetGroup> & catalog, const char * name, const std::string & expected ) {
+            const h2::Asset * asset = h2::findAsset( catalog, name );
+            if ( asset == nullptr || markOf( *asset ) != expected ) {
+                std::cerr << name << ": expected '" << expected << "', got '" << ( asset == nullptr ? "nothing" : markOf( *asset ) ) << "'\n";
+                ++failures;
+            }
+        };
+        checkMark( objects, "Black Cat", newKind );
+        checkMark( objects, "Barrel", newKind );
+        checkMark( objects, "Magic Book", newKind ); // the original game has none on the map
+        checkMark( objects, "Stone Liths 4", newVariant );
+        checkMark( objects, "Observation Tower 1", {} );
+        checkMark( objects, "Observation Tower 2", newVariant );
+        checkMark( objects, "Abandoned Mine 2", {} );
+        checkMark( objects, "Abandoned Mine 8", newVariant );
+        checkMark( objects, "Sphinx", someImages );
+        checkMark( objects, "Gold Mine 1", {} );
+        checkMark( artifacts, "Magic Book", someImages ); // its icons are original
+        checkMark( artifacts, "Golden Bow", {} );
+        std::map<std::string, int> marks;
+        for ( const h2::AssetGroup & group : objects ) {
+            for ( const h2::Asset & asset : group.assets ) {
+                ++marks[markOf( asset )];
+            }
+        }
+        std::cout << "New map objects: " << marks[newKind] << ", new variants: " << marks[newVariant] << ", new images: " << marks[someImages] << '\n';
+        CHECK( marks[newKind] == 3 && marks[newVariant] == 14 && marks[someImages] == 75 );
         CHECK( h2::findAsset( objects, "no such object" ) == nullptr );
     }
     catch ( const std::exception & error ) {

@@ -288,6 +288,13 @@ namespace
                                 [&part]( const MapPart & other ) { return other.uid == part.uid && other.icnType != MP2::OBJ_ICN_TYPE_FLAG32; } );
         }
 
+        void addMissing( const std::string & text )
+        {
+            if ( std::find( _missing.begin(), _missing.end(), text ) == _missing.end() ) {
+                _missing.push_back( text );
+            }
+        }
+
         void add( Item item )
         {
             try {
@@ -299,10 +306,11 @@ namespace
                 }
                 _items.push_back( std::move( item ) );
             }
+            catch ( const MissingFrame & error ) {
+                addMissing( _sprites.artworkProblem().empty() ? error.what() : _sprites.artworkProblem() );
+            }
             catch ( const std::runtime_error & error ) {
-                if ( std::find( _missing.begin(), _missing.end(), error.what() ) == _missing.end() ) {
-                    _missing.emplace_back( error.what() );
-                }
+                addMissing( error.what() );
             }
         }
 

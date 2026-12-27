@@ -23,7 +23,7 @@ namespace h2
     }
 
     Image compose( const Picture & picture, SpriteCache & sprites, const int step )
-    {
+    try {
         struct Placed
         {
             const Image * image;
@@ -70,6 +70,12 @@ namespace h2
         }
         return result;
     }
+    catch ( const detail::MissingFrame & ) {
+        if ( sprites.artworkProblem().empty() ) {
+            throw;
+        }
+        throw ArtworkError( sprites.artworkProblem(), "This picture is not in the original game files, and " );
+    }
 
     const Asset * findAsset( const std::vector<AssetGroup> & catalog, const std::string_view idOrName )
     {
@@ -98,6 +104,42 @@ namespace h2
             id.pop_back();
         }
         return id;
+    }
+
+    detail::Additions detail::AdditionFinder::find( const Asset & asset )
+    {
+        size_t parts = 0;
+        size_t additions = 0;
+        for ( const Picture & picture : asset.pictures ) {
+            for ( const PicturePart & part : picture.parts ) {
+                auto it = _frameCounts.find( part.file );
+                if ( it == _frameCounts.end() ) {
+                    int count = static_cast<int>( _data.spriteFrameCount( part.file ) );
+                    if ( part.file == "OBJNARTI.ICN" ) {
+                        count = std::max( count, 206 ); // the demo has only some of the original images
+                    }
+                    it = _frameCounts.emplace( part.file, count ).first;
+                }
+                ++parts;
+                additions += part.frame >= it->second ? 1 : 0;
+            }
+        }
+        return additions == 0 ? Additions::None : additions == parts ? Additions::All : Additions::Some;
+    }
+
+    Property detail::newKind()
+    {
+        return { "Origin", "added by fheroes2" };
+    }
+
+    Property detail::newVariant()
+    {
+        return { "Origin", "variant added by fheroes2" };
+    }
+
+    Property detail::someNewImages()
+    {
+        return { "Images", "partly from fheroes2" };
     }
 
     bool detail::hasFiles( const GameData & data, const Picture & picture )

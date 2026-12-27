@@ -20,6 +20,7 @@
 #include <QVBoxLayout>
 
 #include "image_view.h"
+#include "problem_log.h"
 #include "timing.h"
 
 namespace
@@ -158,6 +159,7 @@ void UnitView::load()
         loadVariant( variant() );
     }
     catch ( const std::exception & error ) {
+        logProblem( QString::fromStdString( _unit->name ), error );
         _frames.clear();
         _sequences.clear();
         const QSignalBlocker blocker( _list );
@@ -387,6 +389,7 @@ void UnitView::playSound( const std::string & file )
         _player.play( _store->data().loadSound( file ) );
     }
     catch ( const std::exception & error ) {
+        logProblem( QString::fromStdString( file ), error );
         QMessageBox::warning( this, tr( "Cannot play the sound" ), QString::fromStdString( error.what() ) );
     }
 }

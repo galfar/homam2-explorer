@@ -4,6 +4,7 @@
 #include <exception>
 #include <filesystem>
 
+#include <QDebug>
 #include <QDir>
 #include <QFileDialog>
 #include <QFileInfo>
@@ -204,6 +205,7 @@ void ImageBrowser::exportSelection()
         h2::writePng( QFileInfo( path ).filesystemFilePath(), h2::toRgba( images.at( static_cast<size_t>( number ) ), _store->palette() ) );
     }
     catch ( const std::exception & error ) {
+        qWarning().noquote() << "Not exported:" << error.what();
         QMessageBox::warning( this, tr( "Export failed" ), QString::fromStdString( error.what() ) );
     }
 }

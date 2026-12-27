@@ -2,6 +2,7 @@
 #include <cstdint>
 #include <exception>
 #include <iostream>
+#include <stdexcept>
 #include <vector>
 
 #include <QApplication>
@@ -50,6 +51,7 @@
 #include "map_view.h"
 #include "media_browser.h"
 #include "media_view.h"
+#include "problem_log.h"
 #include "sound_player.h"
 #include "timing.h"
 #include "unit_browser.h"
@@ -187,6 +189,27 @@ namespace
             qInfo() << "third";
         }
         CHECK( readText( path ).count( '\n' ) == 1 && readText( path + ".old" ).contains( "first" ) );
+    }
+
+    void testProblemLog()
+    {
+        const QTemporaryDir dir( "test_app_problems_XXXXXX" );
+        const QString path = dir.path() + "/test.log";
+        const LogFile log( path );
+        for ( int i = 0; i < 3; ++i ) {
+            logProblem( "a.icn", std::runtime_error( "a.icn: damaged" ) );
+            logProblem( "Cat", std::runtime_error( "no frame" ) );
+            logProblem( "Cat", h2::ArtworkError( "file missing", "No picture, " ) );
+            logProblem( "Barrel", h2::ArtworkError( "file missing", "No picture, " ) );
+        }
+        QString text = readText( path );
+        CHECK( text.count( '\n' ) == 3 );
+        CHECK( text.contains( " warning Problem with a.icn: damaged" ) && text.contains( " warning Problem with Cat: no frame" ) );
+        CHECK( text.contains( " warning file missing" ) );
+        forgetProblems();
+        logProblem( "Cat", std::runtime_error( "no frame" ) );
+        CHECK( readText( path ).count( '\n' ) == 4 );
+        forgetProblems();
     }
 
     // The window shows how far it is, and an unusable folder changes nothing.
@@ -336,6 +359,7 @@ namespace
         }
 
         // Moving pictures move by themselves.
+        select( window, window.mapObjects(), "Black Cat", "object_from_fheroes2" );
         select( window, window.mapObjects(), "Windmill 1", "object_windmill" );
         const auto * pixmap = qgraphicsitem_cast<QGraphicsPixmapItem *>( window.mapObjects()->findChild<ImageView *>()->items().front() );
         const QImage first = pixmap->pixmap().toImage();
@@ -758,6 +782,7 @@ int main( int argc, char ** argv )
     testSound();
     testPartialPainting();
     testLog();
+    testProblemLog();
 
     const QString dir = qEnvironmentVariable( "HOMM2_DIR" );
     if ( dir.isEmpty() ) {

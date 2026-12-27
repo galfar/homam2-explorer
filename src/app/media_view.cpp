@@ -20,6 +20,7 @@
 #include "image_store.h"
 #include "image_view.h"
 #include "media_picture.h"
+#include "problem_log.h"
 #include "property_form.h"
 #include "timing.h"
 
@@ -303,6 +304,7 @@ void MediaView::showPosition()
 
 void MediaView::showError( const QString & text )
 {
+    logProblem( _title->text(), text );
     _error->setText( text );
     _error->show();
 }

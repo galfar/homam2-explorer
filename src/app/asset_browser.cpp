@@ -58,7 +58,7 @@ void AssetBrowser::showItem( QTreeWidgetItem * item )
 
     std::vector<GalleryItem> items;
     for ( const QTreeWidgetItem * child : visibleChildren( item ) ) {
-        items.push_back( { child->text( 0 ), _store->imageLoader( assetOf( child ).pictures.front() ) } );
+        items.push_back( { child->text( 0 ), _store->imageLoader( assetOf( child ).pictures.front(), child->text( 0 ) ) } );
     }
     const QString info = tr( "%1, items: %2" ).arg( item->text( 0 ) ).arg( items.size() );
     showGallery( std::move( items ), info );

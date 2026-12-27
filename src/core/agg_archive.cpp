@@ -90,10 +90,10 @@ namespace h2
         return it == _entries.end() ? nullptr : &*it;
     }
 
-    std::vector<uint8_t> AggArchive::read( const ArchiveEntry & entry ) const
+    std::vector<uint8_t> AggArchive::read( const ArchiveEntry & entry, const uint32_t maxSize ) const
     {
         std::ifstream file( _path, std::ios::binary );
-        std::vector<uint8_t> bytes = readBytes( file, entry.offset, entry.size );
+        std::vector<uint8_t> bytes = readBytes( file, entry.offset, std::min( entry.size, maxSize ) );
         if ( !file ) {
             throw std::runtime_error( _path.string() + ": cannot read " + entry.name );
         }

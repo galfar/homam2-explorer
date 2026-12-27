@@ -219,6 +219,21 @@ namespace
     }
 }
 
+namespace
+{
+    // fheroes2 does not tell which version of the format it supports, but writes it at the start of each map.
+    int supportedVersion()
+    {
+        static const int version = []() {
+            RWStreamBuf stream;
+            stream.setBigendian( true );
+            Maps::Map_Format::saveMap( stream, MapFormat{} );
+            return static_cast<int>( stream.get16() );
+        }();
+        return version;
+    }
+}
+
 namespace h2::detail
 {
     Map loadFh2m( const std::vector<uint8_t> & bytes )
@@ -232,13 +247,21 @@ namespace h2::detail
         stream.setBigendian( true );
         stream.skip( magic.size() );
 
+        ROStreamBuf versionStream( bytes );
+        versionStream.setBigendian( true );
+        versionStream.skip( magic.size() );
+        if ( const int version = versionStream.get16(); version > supportedVersion() ) {
+            throw UnsupportedMapVersion( "made by a newer version of fheroes2. The map has format version " + std::to_string( version )
+                                         + ", this program supports versions up to " + std::to_string( supportedVersion() ) );
+        }
+
         // Loading maps of older versions chooses between two images for some roads. It must always be the same one.
         Rand::CurrentThreadRandomDevice() = Rand::PCG32( 1 );
 
         MapFormat format;
         if ( !Maps::Map_Format::loadMap( stream, format ) || format.width <= 0
              || format.tiles.size() != static_cast<size_t>( format.width ) * static_cast<size_t>( format.width ) ) {
-            throw std::runtime_error( "damaged, or made by a newer version of fheroes2" );
+            throw std::runtime_error( "damaged" );
         }
 
         Map map;

@@ -32,6 +32,7 @@
 #include "image_store.h"
 #include "map_browser.h"
 #include "media_browser.h"
+#include "problem_log.h"
 #include "timing.h"
 #include "unit_browser.h"
 
@@ -224,6 +225,15 @@ bool MainWindow::openGameFolder( const QString & dir )
     try {
         if ( error ) {
             std::rethrow_exception( error );
+        }
+
+        forgetProblems();
+        try {
+            h2::checkArtwork();
+        }
+        catch ( const h2::ArtworkError & artworkError ) {
+            // Not a reason to stop, the original images are there.
+            logProblem( {}, artworkError );
         }
 
         const StepTiming timing( "Fill the tabs" );

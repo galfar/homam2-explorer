@@ -8,6 +8,7 @@
 #include <QPainter>
 
 #include "image_store.h"
+#include "problem_log.h"
 #include "timing.h"
 
 namespace
@@ -97,8 +98,9 @@ std::function<QImage()> mediaPictureLoader( const h2::MediaFile & file )
             try {
                 image = makePicture( file );
             }
-            catch ( const std::exception & ) {
+            catch ( const std::exception & error ) {
                 // The reason is shown when the file is opened.
+                logProblem( QString::fromStdString( file.title ), error );
             }
         }
         return image;

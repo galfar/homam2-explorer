@@ -4,6 +4,7 @@
 #include <filesystem>
 #include <functional>
 #include <memory>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -25,7 +26,7 @@ namespace h2
         std::filesystem::path path;
         std::string id; // made from the file name, for example "4horse-mx2"
         std::string name; // the title chosen by the author, or the name of the scenario if it belongs to a campaign
-        int size = 0; // all maps are squares, this is the length of a side in tiles
+        int size = 0; // all maps are squares, this is the length of a side in tiles, 0 if the version is not supported
     };
 
     struct MapGroup
@@ -59,7 +60,15 @@ namespace h2
         std::shared_ptr<const detail::MapTiles> tiles; // for MapPainter and drawOverview()
     };
 
-    // The maps in the MAPS folder of the game and those that come with fheroes2. Unreadable files are left out.
+    // A map that a newer version of fheroes2 has saved. The message names both versions of the map format.
+    class UnsupportedMapVersion : public std::runtime_error
+    {
+    public:
+        using std::runtime_error::runtime_error;
+    };
+
+    // The maps in the MAPS folder of the game and those that come with fheroes2. Unreadable files are left out, but not
+    // those of an unsupported version, so that loadMap() can tell what is wrong with them.
     // This reads a part of every file, so 'progress' is called before each one. Exceptions from it end the search.
     using MapProgress = std::function<void( size_t done, size_t total )>;
     std::vector<MapGroup> mapCatalog( const GameData & data, const MapProgress & progress = {} );

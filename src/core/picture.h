@@ -1,5 +1,6 @@
 #pragma once
 
+#include <stdexcept>
 #include <vector>
 
 #include "h2core/asset.h"
@@ -31,7 +32,13 @@ namespace h2::detail
     // The area that an image covers when it is drawn as this part.
     Rect placement( const PicturePart & part, const Image & image );
 
+    class MissingFrame : public std::runtime_error
+    {
+    public:
+        using std::runtime_error::runtime_error;
+    };
+
     // The images to draw for a part at an animation step, from the contents of its file.
-    // Throws std::runtime_error if one does not exist.
+    // Throws MissingFrame if one does not exist.
     std::vector<const Image *> imagesOf( const PicturePart & part, const std::vector<Image> & frames, int step );
 }

@@ -99,6 +99,27 @@ namespace
         fs::remove( damaged );
     }
 
+    // Maps of a newer format must be told apart from damaged ones, with both versions.
+    void checkNewerVersion( const fs::path & path )
+    {
+        std::vector<char> bytes = readFile( path );
+        bytes.at( 6 ) = 3; // the version follows the magic word, this makes it 768 or more
+        bytes.at( 7 ) = 9;
+        const fs::path newer = "newer.fh2m";
+        std::ofstream( newer, std::ios::binary ).write( bytes.data(), static_cast<std::streamsize>( bytes.size() ) );
+        std::string message;
+        try {
+            h2::loadMap( newer );
+        }
+        catch ( const std::runtime_error & error ) {
+            message = error.what();
+        }
+        std::cout << "  " << message << '\n';
+        CHECK( message.find( "newer.fh2m: " ) == 0 && message.find( "format version 777," ) != std::string::npos );
+        CHECK( message.find( "up to 13" ) != std::string::npos ); // changes with the version of fheroes2
+        fs::remove( newer );
+    }
+
     // What the app draws piece by piece must be the same as the whole.
     void checkPieces( const h2::MapPainter & painter )
     {
@@ -152,6 +173,7 @@ int main()
     }
     CHECK( bundled >= 13 );
     checkDamagedFiles( fs::path( MAPS_DIR ) / "Lost_Temple.fh2m" );
+    checkNewerVersion( fs::path( MAPS_DIR ) / "Lost_Temple.fh2m" );
     CHECK( !h2::isMapFile( "GROUND32.TIL" ) );
 
     const char * dir = std::getenv( "HOMM2_DIR" );

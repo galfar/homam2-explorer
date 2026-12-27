@@ -88,7 +88,7 @@ namespace h2::detail
         std::vector<const Image *> result;
         const auto add = [&]( const int frame ) {
             if ( frame < 0 || static_cast<size_t>( frame ) >= frames.size() ) {
-                throw std::runtime_error( part.file + ": there is no frame " + std::to_string( frame ) );
+                throw MissingFrame( part.file + ": there is no frame " + std::to_string( frame ) );
             }
             result.push_back( &frames[static_cast<size_t>( frame )] );
         };

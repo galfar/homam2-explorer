@@ -24,6 +24,7 @@
 #include "h2core/map_painter.h"
 #include "image_store.h"
 #include "image_view.h"
+#include "problem_log.h"
 #include "property_form.h"
 #include "timing.h"
 
@@ -242,6 +243,7 @@ void MapView::openMap( ImageStore & store, const h2::MapFile & file )
 {
     clear();
     _title->setText( QString::fromStdString( file.name ) );
+    const QString fileName = QString::fromStdString( file.path.filename().u8string() );
 
     try {
         std::unique_ptr<const h2::Map> map;
@@ -258,6 +260,7 @@ void MapView::openMap( ImageStore & store, const h2::MapFile & file )
         _item = item.release();
     }
     catch ( const std::exception & exception ) {
+        logProblem( fileName, exception );
         _error->setText( QString::fromStdString( exception.what() ) );
         _error->show();
         return;
@@ -267,6 +270,12 @@ void MapView::openMap( ImageStore & store, const h2::MapFile & file )
         QStringList missing;
         for ( const std::string & text : _item->painter().missing() ) {
             missing << QString::fromStdString( text );
+            if ( text == store.sprites().artworkProblem() ) {
+                logProblem( fileName, h2::ArtworkError( text ) );
+            }
+            else {
+                logProblem( fileName, missing.last() );
+            }
         }
         _error->setText( tr( "Not all of the map can be shown: %1" ).arg( missing.join( ", " ) ) );
         _error->show();

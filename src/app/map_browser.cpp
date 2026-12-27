@@ -11,6 +11,7 @@
 #include "h2export/map_export.h"
 #include "image_store.h"
 #include "map_view.h"
+#include "problem_log.h"
 #include "timing.h"
 
 namespace
@@ -28,8 +29,9 @@ namespace
                     const int side = map.size * std::max( 1, 144 / map.size );
                     image = opaqueImage( h2::drawOverview( map ), palette ).scaled( side, side );
                 }
-                catch ( const std::exception & ) {
+                catch ( const std::exception & error ) {
                     // The reason is shown when the map is opened.
+                    logProblem( QString::fromStdString( path.filename().u8string() ), error );
                 }
             }
             return image;

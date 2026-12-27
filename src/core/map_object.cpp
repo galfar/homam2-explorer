@@ -148,6 +148,24 @@ namespace
         }
     }
 
+    void addOrigin( h2::Asset & asset, const MP2::MapObjectType type, const h2::detail::Additions additions )
+    {
+        if ( additions == h2::detail::Additions::None ) {
+            return;
+        }
+        // Artifacts all have the same type, but each is a kind of its own.
+        const bool isNewKind = type > MP2::OBJ_RESURRECTION_OBJECT_TYPE || type == MP2::OBJ_ARTIFACT;
+        h2::Property origin = h2::detail::someNewImages();
+        if ( additions == h2::detail::Additions::All ) {
+            origin = isNewKind ? h2::detail::newKind() : h2::detail::newVariant();
+        }
+        else if ( type == MP2::OBJ_ABANDONED_MINE || type == MP2::OBJ_OBSERVATION_TOWER ) {
+            // Variants that reuse some original images. All other objects like that are original ones that were repaired.
+            origin = h2::detail::newVariant();
+        }
+        asset.properties.insert( asset.properties.begin(), std::move( origin ) );
+    }
+
     // Many objects share their name, for example all mountains. Those are numbered.
     void numberSameNames( std::vector<h2::Asset> & assets )
     {
@@ -265,12 +283,14 @@ namespace h2
     std::vector<AssetGroup> mapObjectCatalog( const GameData & data )
     {
         std::vector<AssetGroup> groups;
+        detail::AdditionFinder additions( data );
         for ( const GroupInfo & info : groupInfos ) {
             AssetGroup group{ info.title, {} };
             const std::vector<Maps::ObjectInfo> & objects = Maps::getObjectsByGroup( info.group );
             for ( size_t i = 0; i < objects.size(); ++i ) {
                 Asset asset = convertObject( info, objects[i], i );
                 if ( detail::hasFiles( data, asset.pictures.front() ) ) {
+                    addOrigin( asset, objects[i].objectType, additions.find( asset ) );
                     group.assets.push_back( std::move( asset ) );
                 }
             }

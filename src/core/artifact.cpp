@@ -89,10 +89,15 @@ namespace h2
         for ( const char * title : groupTitles ) {
             groups.push_back( { title, {} } );
         }
+        detail::AdditionFinder additions( data );
         for ( int id = Artifact::UNKNOWN + 1; id < Artifact::ARTIFACT_COUNT; ++id ) {
             const Artifact artifact( id );
             if ( artifact.isValid() && ( data.hasPriceOfLoyalty() || !fheroes2::isPriceOfLoyaltyArtifact( id ) ) ) {
-                groups[groupOf( artifact )].assets.push_back( convertArtifact( artifact ) );
+                Asset asset = convertArtifact( artifact );
+                if ( const detail::Additions found = additions.find( asset ); found != detail::Additions::None ) {
+                    asset.properties.insert( asset.properties.begin(), found == detail::Additions::All ? detail::newKind() : detail::someNewImages() );
+                }
+                groups[groupOf( artifact )].assets.push_back( std::move( asset ) );
             }
         }
         if ( !data.hasPriceOfLoyalty() ) {

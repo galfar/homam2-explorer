@@ -118,9 +118,14 @@ namespace
         h2::MapFile file;
         if ( isFh2m( path ) ) {
             // These files are small.
-            const h2::Map map = h2::detail::loadFh2m( h2::detail::readBytes( path ) );
-            file.name = map.name;
-            file.size = map.size;
+            try {
+                const h2::Map map = h2::detail::loadFh2m( h2::detail::readBytes( path ) );
+                file.name = map.name;
+                file.size = map.size;
+            }
+            catch ( const h2::UnsupportedMapVersion & ) {
+                // Listed by its file name.
+            }
         }
         else {
             file = h2::detail::readMp2Header( h2::detail::readBytes( path, h2::detail::mp2HeaderSize ) );

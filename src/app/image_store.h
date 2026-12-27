@@ -60,8 +60,8 @@ public:
     // Draws a picture at an animation step. Throws std::runtime_error if one of its files cannot be used.
     QImage draw( const h2::Picture & picture, int step = 0 );
 
-    // For galleries: draws a picture when it is first needed. The result is null if that fails.
-    std::function<QImage()> imageLoader( const h2::Picture & picture );
+    // For galleries: draws a picture when it is first needed. The result is null if that fails. The name is for the log.
+    std::function<QImage()> imageLoader( const h2::Picture & picture, const QString & name );
 
 private:
     struct Entry

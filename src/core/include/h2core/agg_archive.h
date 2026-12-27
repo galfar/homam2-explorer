@@ -36,7 +36,8 @@ namespace h2
         // Ignores case. Returns nullptr if there is no such entry.
         const ArchiveEntry * find( std::string_view name ) const;
 
-        std::vector<uint8_t> read( const ArchiveEntry & entry ) const;
+        // Reads a file, or only its beginning.
+        std::vector<uint8_t> read( const ArchiveEntry & entry, uint32_t maxSize = UINT32_MAX ) const;
 
     private:
         std::filesystem::path _path;

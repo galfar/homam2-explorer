@@ -11,6 +11,7 @@
 
 #include "image_store.h"
 #include "image_view.h"
+#include "problem_log.h"
 #include "property_form.h"
 
 namespace
@@ -46,10 +47,6 @@ AssetView::AssetView( QWidget * parent )
     _properties->setRowWrapPolicy( QFormLayout::WrapLongRows );
     _timer.setInterval( h2::animationStepMs );
 
-    auto * left = new QVBoxLayout;
-    left->addWidget( _error );
-    left->addWidget( _image, 1 );
-
     auto * side = new QWidget;
     side->setFixedWidth( 300 );
     auto * right = new QVBoxLayout( side );
@@ -57,13 +54,14 @@ AssetView::AssetView( QWidget * parent )
     right->setSpacing( 12 );
     right->addWidget( _title );
     right->addWidget( _pictures );
+    right->addWidget( _error );
     right->addWidget( _description );
     right->addLayout( _properties );
     right->addStretch();
 
     auto * layout = new QHBoxLayout( this );
     layout->setContentsMargins( 0, 0, 0, 0 );
-    layout->addLayout( left, 1 );
+    layout->addWidget( _image, 1 );
     layout->addWidget( side );
 
     connect( _pictures, &QComboBox::currentIndexChanged, this, [this]() {
@@ -132,6 +130,7 @@ void AssetView::showPicture()
     }
     catch ( const std::exception & exception ) {
         error = QString::fromStdString( exception.what() );
+        logProblem( QString::fromStdString( _asset->name ), exception );
     }
     _image->setImage( image );
     _error->setText( error );

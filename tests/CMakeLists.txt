@@ -16,6 +16,13 @@ add_dependencies(test_assets test_game_data)
 add_test(NAME assets COMMAND test_assets)
 set_tests_properties(assets PROPERTIES SKIP_RETURN_CODE 77)
 
+# In a folder of its own, because it checks what happens without the file resurrection.h2d.
+add_executable(test_missing_artwork test_missing_artwork.cpp)
+target_link_libraries(test_missing_artwork PRIVATE h2core h2_warnings)
+set_target_properties(test_missing_artwork PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/missing_artwork)
+add_test(NAME missing_artwork COMMAND test_missing_artwork)
+set_tests_properties(missing_artwork PROPERTIES SKIP_RETURN_CODE 77)
+
 add_executable(test_maps test_maps.cpp)
 target_link_libraries(test_maps PRIVATE h2core h2export h2_warnings)
 target_compile_definitions(test_maps PRIVATE MAPS_DIR="${CMAKE_SOURCE_DIR}/external/fheroes2/maps")

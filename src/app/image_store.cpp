@@ -6,6 +6,7 @@
 #include <QFileInfo>
 #include <QList>
 
+#include "problem_log.h"
 #include "timing.h"
 
 namespace
@@ -54,6 +55,10 @@ const ImageStore::Entry & ImageStore::entry( const QString & file )
     }
     catch ( const std::exception & error ) {
         created->error = QString::fromStdString( error.what() );
+        // Groups without files ask for a file without a name.
+        if ( !file.isEmpty() ) {
+            logProblem( file, error );
+        }
     }
     created->frames = std::move( frames );
 
@@ -88,16 +93,17 @@ QImage ImageStore::draw( const h2::Picture & picture, const int step )
     return toQImage( h2::toRgba( h2::compose( picture, _sprites, step ), _palette ) );
 }
 
-std::function<QImage()> ImageStore::imageLoader( const h2::Picture & picture )
+std::function<QImage()> ImageStore::imageLoader( const h2::Picture & picture, const QString & name )
 {
-    return [this, picture, isDrawn = false, image = QImage{}]() mutable {
+    return [this, picture, name, isDrawn = false, image = QImage{}]() mutable {
         if ( !isDrawn ) {
             isDrawn = true;
             try {
                 image = draw( picture );
             }
-            catch ( const std::exception & ) {
+            catch ( const std::exception & error ) {
                 // The reason is shown when the item is opened.
+                logProblem( name, error );
             }
         }
         return image;

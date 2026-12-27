@@ -166,6 +166,51 @@ that fheroes2 adds to the sprites, so **its animations and the original sprites 
 - **As in fheroes2**: `Assets::getImage` and `Bin_Info::GetMonsterInfo`. Offered as a toggle in the Units tab.
   Some corrections use fheroes2's own artwork, `resurrection.h2d`, which the build copies next to each program.
 
+### What depends on the fheroes2 version
+
+The program knows what the fheroes2 release in the submodule knows. New artifacts, map objects and map versions need a new
+submodule version and a new build. Replacing `resurrection.h2d` alone does nothing useful.
+
+| Part | Where it comes from | With something newer |
+|---|---|---|
+| Lists of units, spells, artifacts and map objects | Tables compiled into the program | New entries appear after an update of the submodule |
+| fheroes2's own images | `files/data/resurrection.h2d` next to the program. The build copies it from the submodule | It has to be the version that belongs to the program |
+| FH2M maps | fheroes2's reader, which refuses versions newer than its own | See below |
+
+**FH2M versions.** The map editor of fheroes2 always saves the newest version, so a map can be too new even if it uses no new
+objects. For example, release 1.1.18 reads versions up to 13, and 1.1.19 saves version 14. `h2::loadMap` then throws
+`UnsupportedMapVersion`, whose message names both versions. fheroes2 keeps the version it supports to itself, so we read it from
+the start of an empty map that it saves. The catalog lists such maps by file name, so that opening one shows the reason. Older
+versions are converted by fheroes2.
+
+**Missing `resurrection.h2d`.** fheroes2 does not start without this file, or with one that does not match. `h2::GameData` then
+throws `ArtworkError` for the fheroes2 variant, and `h2::SpriteCache` uses the original files instead. Only what is not in them
+is missing: the affected objects have a note instead of a picture, and maps are drawn without these parts. The Units tab does not
+fall back, because it would show original sprites as corrected ones.
+
+**Recognizing additions.** fheroes2 appends its images to those of the original files. A picture part whose frame number is beyond
+the end of the original file is therefore an addition. Assets that have any get one more property, all others are original:
+
+| Property | When | Map objects in 1.1.18 |
+|---|---|---|
+| Origin: added by fheroes2 | All images are additions, and the object type is above `MP2::OBJ_RESURRECTION_OBJECT_TYPE` or it is an artifact | 3, such as the Black Cat |
+| Origin: variant added by fheroes2 | All images are additions, but the type is an original one. Also abandoned mines and observation towers with some additions | 14, such as Stone Liths 4 |
+| Images: partly from fheroes2 | Some images are additions. fheroes2 has repaired or completed an original object | 75, such as the Sphinx and many roads |
+
+- The object type alone is not enough: new variants of original objects keep the old type, and two lakes have a new type and only
+  original images.
+- New variants that reuse original images look like repaired objects, so `addOrigin()` in `map_object.cpp` lists their types.
+- Images that fheroes2 changes in place are not recognized.
+
+When bumping the submodule, check these: the numbers in `test_assets.cpp` and `test_maps.cpp`, the types that `addOrigin()` lists, and the icons of new artifacts. Icons
+are read from the original files, which do not have those that fheroes2 adds. The Scroll of the Depths of 1.1.19 is the first such
+artifact.
+
+### Problems in the log
+
+What cannot be shown is reported in the window and by `logProblem()` in the log, each problem once per opened game folder. That the
+images of fheroes2 are missing is one problem, no matter how many objects need them.
+
 ### Pixels
 
 Sprites have a palette index and a *transform* value per pixel: 0 draws, 1 is transparent, higher values recolour

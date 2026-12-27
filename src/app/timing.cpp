@@ -3,16 +3,10 @@
 #include <QCoreApplication>
 #include <QDebug>
 #include <QEvent>
-#include <QMessageLogger>
 #include <QObject>
 #include <QWidget>
 
-// Release builds leave out the place in the code, as for all other messages.
-#ifdef QT_NO_DEBUG
-#define H2_LOGGER( file, line, category ) QMessageLogger( nullptr, 0, nullptr, category )
-#else
-#define H2_LOGGER( file, line, category ) QMessageLogger( file, line, nullptr, category )
-#endif
+#include "logger.h"
 
 #ifdef QT_NO_DEBUG
 Q_LOGGING_CATEGORY( timingLog, "timing", QtInfoMsg )

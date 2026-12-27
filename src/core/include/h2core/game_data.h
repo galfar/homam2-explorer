@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <filesystem>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -36,6 +37,29 @@ namespace h2
         Fheroes2
     };
 
+    // The file with fheroes2's own images is missing or has the wrong version, so there is no Variant::Fheroes2.
+    class ArtworkError : public std::runtime_error
+    {
+    public:
+        // The message begins with 'consequence', what does not work because of the problem.
+        explicit ArtworkError( const std::string & problem, const std::string & consequence = {} )
+            : std::runtime_error( consequence + problem )
+            , _problem( problem )
+        {}
+
+        // The same for everything that does not work.
+        const std::string & problem() const
+        {
+            return _problem;
+        }
+
+    private:
+        std::string _problem;
+    };
+
+    // Throws ArtworkError if the file is missing. Its contents are only checked when it is used.
+    void checkArtwork();
+
     struct UnitAnimations
     {
         std::vector<Animation> animations; // only those the unit has
@@ -68,7 +92,7 @@ namespace h2
     //
     // fheroes2 keeps its state in unsynchronised globals, so use this class from one thread at a time only.
     // Variant::Fheroes2 works with a single game folder per process and throws if it is used with another.
-    // It also needs fheroes2's own file files/data/resurrection.h2d next to the program.
+    // It also needs fheroes2's own file files/data/resurrection.h2d next to the program and throws ArtworkError without it.
     class GameData
     {
     public:
@@ -94,7 +118,8 @@ namespace h2
         bool hasFile( std::string_view name ) const;
 
         // Reads a file from the first archive that has it. Throws std::runtime_error if none does.
-        std::vector<uint8_t> readFile( std::string_view name ) const;
+        // Can be limited to the beginning of the file.
+        std::vector<uint8_t> readFile( std::string_view name, uint32_t maxSize = UINT32_MAX ) const;
 
         UnitAnimations unitAnimations( const Unit & unit, Variant variant = Variant::Original ) const;
 
