@@ -281,7 +281,7 @@ void MapView::openMap( ImageStore & store, const h2::MapFile & file )
         _error->show();
     }
     _image->scene()->addItem( _item );
-    _image->setSceneRect( _item->boundingRect() );
+    _image->setArea( _item->boundingRect() );
     _image->centerOn( _item );
     showDetails( *_map );
     updateTimer();

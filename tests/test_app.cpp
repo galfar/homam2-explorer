@@ -39,6 +39,7 @@
 #include <QTabWidget>
 #include <QTemporaryDir>
 #include <QTimer>
+#include <QToolButton>
 #include <QTransform>
 #include <QTreeWidget>
 
@@ -63,6 +64,7 @@
 #include "timing.h"
 #include "unit_browser.h"
 #include "unit_view.h"
+#include "zoom_slider.h"
 
 namespace
 {
@@ -466,6 +468,62 @@ namespace
         CHECK( isRight() );
         view.setZoom( 1 );
         CHECK( isRight() );
+    }
+
+    // Fitting picks one of the usual zoom steps and follows the image and the size of the view.
+    void testFitting()
+    {
+        const auto imageOf = []( const int width, const int height ) {
+            QImage image( width, height, QImage::Format_RGBA8888 );
+            image.fill( Qt::red );
+            return image;
+        };
+        Gallery gallery;
+        ImageView view;
+        ZoomSlider zoom( &gallery, &view );
+        zoom.control( false );
+        auto * slider = zoom.findChild<QSlider *>();
+        auto * button = zoom.findChild<QToolButton *>( "fit" );
+        const auto resizeSpace = [&view]( const int width, const int height ) {
+            view.resize( QSize( width, height ) + view.size() - view.maximumViewportSize() );
+            QApplication::processEvents();
+            CHECK( view.maximumViewportSize() == QSize( width, height ) );
+        };
+        const auto hasScrollBars = [&view]() { return view.horizontalScrollBar()->maximum() > 0 || view.verticalScrollBar()->maximum() > 0; };
+
+        view.setAttribute( Qt::WA_DontShowOnScreen );
+        view.show();
+        view.setImage( imageOf( 100, 50 ) );
+        resizeSpace( 399, 300 );
+        button->click();
+        CHECK( view.isFitting() && view.zoom() == 3 && slider->value() == 3 && !hasScrollBars() );
+        resizeSpace( 400, 300 );
+        CHECK( view.zoom() == 4 && slider->value() == 4 && !hasScrollBars() );
+        resizeSpace( 400, 199 );
+        CHECK( view.zoom() == 3 && !hasScrollBars() );
+        view.setImage( imageOf( 10, 10 ) );
+        CHECK( view.zoom() == 16 );
+        // Nothing to show leaves the zoom alone.
+        view.setImage( {} );
+        CHECK( view.zoom() == 16 && view.isFitting() );
+
+        // Too big for the smallest step.
+        view.setImage( imageOf( 800, 300 ) );
+        CHECK( view.zoom() == 1 && hasScrollBars() );
+        view.setMinimumZoom( -2 );
+        CHECK( view.zoomFactor() == 0.5 && !hasScrollBars() );
+
+        // Choosing a zoom ends it, and leaving it keeps the zoom.
+        slider->setValue( 2 );
+        CHECK( !view.isFitting() && !button->isChecked() && view.zoom() == 2 );
+        button->click();
+        CHECK( view.zoomFactor() == 0.5 );
+        button->click();
+        CHECK( !view.isFitting() && view.zoomFactor() == 0.5 );
+
+        // Galleries have nothing to fit.
+        zoom.control( true );
+        CHECK( !button->isEnabled() );
     }
 
     void testAssets( MainWindow & window, const bool demo )
@@ -925,6 +983,7 @@ int main( int argc, char ** argv )
     testAbout( window );
     testSound();
     testPartialPainting();
+    testFitting();
     testLog();
     testProblemLog();
     testCache();
@@ -985,6 +1044,12 @@ int main( int argc, char ** argv )
         window.sprites()->tree()->setCurrentItem( heroes->child( 0 ) );
         QApplication::processEvents();
         CHECK( view->grab().toImage() == direct );
+        auto * fit = window.sprites()->findChild<QToolButton *>( "fit" );
+        fit->click();
+        capture( window, "file_single_fit" );
+        CHECK( view->isFitting() );
+        fit->click();
+        view->setZoom( 2 );
         window.sprites()->tree()->setCurrentItem( findItem( window.sprites()->tree(), "PHOENIX.ICN" ) );
         CHECK( gallery->isVisible() && !view->isVisible() );
     }

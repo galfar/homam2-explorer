@@ -11,6 +11,13 @@
 
 namespace
 {
+    constexpr int maximumZoom = 16;
+
+    double factorOf( const int zoom )
+    {
+        return zoom >= 1 ? zoom : std::ldexp( 1.0, zoom - 1 );
+    }
+
     QBrush checkerboard()
     {
         constexpr int square = 8;
@@ -40,7 +47,7 @@ ImageView::ImageView( QWidget * parent )
 void ImageView::setImage( const QImage & image )
 {
     showImageAt( image, {} );
-    setSceneRect( _item->boundingRect() );
+    setArea( _item->boundingRect() );
 }
 
 void ImageView::showImageAt( const QImage & image, const QPoint & position )
@@ -49,9 +56,46 @@ void ImageView::showImageAt( const QImage & image, const QPoint & position )
     _item->setPos( position );
 }
 
+void ImageView::setArea( const QRectF & area )
+{
+    _area = area;
+    setSceneRect( area );
+    fit();
+}
+
 void ImageView::setZoom( const int zoom )
 {
-    const int limited = std::clamp( zoom, _minimumZoom, 16 );
+    setFitting( false );
+    applyZoom( zoom );
+}
+
+void ImageView::setFitting( const bool fitting )
+{
+    if ( fitting == _isFitting ) {
+        return;
+    }
+    _isFitting = fitting;
+    fit();
+    emit fittingChanged( fitting );
+}
+
+void ImageView::fit()
+{
+    if ( !_isFitting || _area.isEmpty() ) {
+        return;
+    }
+    // Without scroll bars, which are not needed when everything fits.
+    const QSize space = maximumViewportSize();
+    int zoom = maximumZoom;
+    while ( zoom > _minimumZoom && ( _area.width() * factorOf( zoom ) > space.width() || _area.height() * factorOf( zoom ) > space.height() ) ) {
+        --zoom;
+    }
+    applyZoom( zoom );
+}
+
+void ImageView::applyZoom( const int zoom )
+{
+    const int limited = std::clamp( zoom, _minimumZoom, maximumZoom );
     if ( limited == _zoom ) {
         return;
     }
@@ -63,12 +107,13 @@ void ImageView::setZoom( const int zoom )
 void ImageView::setMinimumZoom( const int zoom )
 {
     _minimumZoom = zoom;
-    setZoom( _zoom );
+    applyZoom( _zoom );
+    fit();
 }
 
 double ImageView::zoomFactor() const
 {
-    return _zoom >= 1 ? _zoom : std::ldexp( 1.0, _zoom - 1 );
+    return factorOf( _zoom );
 }
 
 void ImageView::drawBackground( QPainter * painter, const QRectF & )
@@ -80,6 +125,12 @@ void ImageView::drawBackground( QPainter * painter, const QRectF & )
     painter->setBrushOrigin( mapFromScene( 0, 0 ) );
     painter->fillRect( viewport()->rect(), backgroundBrush() );
     painter->restore();
+}
+
+void ImageView::resizeEvent( QResizeEvent * event )
+{
+    QGraphicsView::resizeEvent( event );
+    fit();
 }
 
 void ImageView::wheelEvent( QWheelEvent * event )

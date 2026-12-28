@@ -233,7 +233,7 @@ void UnitView::loadVariant( const h2::Variant variant )
     const QPoint center = standing.center();
     const int halfWidth = std::max( center.x() - all.left(), all.right() + 1 - center.x() );
     const int halfHeight = std::max( center.y() - all.top(), all.bottom() + 1 - center.y() );
-    _image->setSceneRect( center.x() - halfWidth, center.y() - halfHeight, 2 * halfWidth, 2 * halfHeight );
+    _image->setArea( QRectF( center.x() - halfWidth, center.y() - halfHeight, 2 * halfWidth, 2 * halfHeight ) );
     _image->centerOn( center );
 
     const QList<QListWidgetItem *> same = selected.isEmpty() ? QList<QListWidgetItem *>{} : _list->findItems( selected, Qt::MatchExactly );
