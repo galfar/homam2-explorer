@@ -7,6 +7,7 @@
 
 #include <QPainter>
 
+#include "file_cache.h"
 #include "image_store.h"
 #include "problem_log.h"
 #include "timing.h"
@@ -30,6 +31,7 @@ namespace
 
     QImage makePicture( const h2::MediaFile & file )
     {
+        const StepTiming timing( "Draw the picture of " + QString::fromStdString( file.file ) );
         switch ( file.kind ) {
         case h2::MediaKind::Sound:
             return drawWaveform( h2::loadSound( file ), thumbnailSize );
@@ -89,14 +91,15 @@ QImage drawNote( const int size )
     return image;
 }
 
-std::function<QImage()> mediaPictureLoader( const h2::MediaFile & file )
+std::function<QImage()> mediaPictureLoader( const h2::MediaFile & file, FileCache * cache )
 {
-    return [file, isMade = false, image = QImage{}]() mutable {
+    return [file, cache, isMade = false, image = QImage{}]() mutable {
         if ( !isMade ) {
             isMade = true;
-            const StepTiming timing( "Draw the picture of " + QString::fromStdString( file.file ) );
             try {
-                image = makePicture( file );
+                const auto make = [&file]() { return makePicture( file ); };
+                // All music has the same picture. The files in an archive or CD image begin at different places.
+                image = file.kind == h2::MediaKind::Music ? make() : cache->picture( file.path, static_cast<qint64>( file.offset ), make );
             }
             catch ( const std::exception & error ) {
                 // The reason is shown when the file is opened.

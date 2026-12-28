@@ -1,8 +1,11 @@
 #include <algorithm>
+#include <chrono>
 #include <cstdint>
 #include <exception>
+#include <filesystem>
 #include <iostream>
 #include <stdexcept>
+#include <string>
 #include <vector>
 
 #include <QAction>
@@ -42,6 +45,7 @@
 #include "asset_browser.h"
 #include "check.h"
 #include "export_dialog.h"
+#include "file_cache.h"
 #include "gallery.h"
 #include "game_folder.h"
 #include "h2core/map.h"
@@ -269,6 +273,120 @@ namespace
         timer.start( 10 );
         CHECK( !window.openGameFolder( empty.path() ) );
         CHECK( isTold && !bar->isVisible() && window.units()->isVisible() );
+    }
+
+    void writeFile( const QString & path, const QByteArray & bytes )
+    {
+        QFile file( path );
+        CHECK( file.open( QIODevice::WriteOnly ) && file.write( bytes ) == bytes.size() );
+    }
+
+    void testCache()
+    {
+        const QTemporaryDir dir( "test_app_cache_XXXXXX" );
+        const QString path = dir.path() + "/folder/cache.sqlite";
+        const QString fileName = dir.path() + QString::fromUtf8( "/m\xC3\xA1p.mp2" );
+        const std::filesystem::path file = std::filesystem::u8path( fileName.toStdString() );
+        writeFile( fileName, "1" );
+
+        int calls = 0;
+        const auto titleOf = [&]( FileCache & cache, const std::string & title ) {
+            return cache.mapHeader( std::filesystem::directory_entry( file ), [&]() {
+                ++calls;
+                return h2::MapHeader{ title, 72 };
+            } );
+        };
+        const auto pictureOf = [&]( FileCache & cache, const qint64 part, const QColor & color ) {
+            return cache.picture( file, part, [&]() {
+                ++calls;
+                QImage image( 3, 2, QImage::Format_ARGB32 );
+                image.fill( color );
+                return image;
+            } );
+        };
+        const QColor red( 255, 0, 0, 100 );
+        {
+            FileCache cache( path );
+            CHECK( titleOf( cache, "" ).name.empty() && calls == 1 );
+            CHECK( titleOf( cache, "other" ).name.empty() && calls == 1 );
+            CHECK( pictureOf( cache, 0, red ).pixelColor( 2, 1 ) == red && calls == 2 );
+            CHECK( pictureOf( cache, 7, Qt::blue ).pixelColor( 2, 1 ) == Qt::blue && calls == 3 );
+
+            // Failures are not remembered.
+            for ( int i = 0; i < 2; ++i ) {
+                CHECK( cache.picture( file, 8, [&]() { return ++calls, QImage{}; } ).isNull() );
+            }
+            CHECK( calls == 5 );
+            bool isThrown = false;
+            try {
+                cache.picture( file, 9, []() -> QImage { throw std::runtime_error( "damaged" ); } );
+            }
+            catch ( const std::runtime_error & ) {
+                isThrown = true;
+            }
+            CHECK( isThrown );
+        }
+        calls = 0;
+        {
+            // Another start of the program, and a second instance.
+            FileCache cache( path );
+            FileCache second( path );
+            const h2::MapHeader header = titleOf( cache, "other" );
+            CHECK( header.name.empty() && header.size == 72 );
+            CHECK( pictureOf( cache, 0, Qt::blue ).pixelColor( 2, 1 ) == red );
+            CHECK( pictureOf( second, 7, red ).pixelColor( 2, 1 ) == Qt::blue && calls == 0 );
+
+            writeFile( fileName, "12" );
+            CHECK( titleOf( cache, "changed" ).name == "changed" && calls == 1 );
+            CHECK( titleOf( second, "other" ).name == "changed" && calls == 1 );
+            CHECK( pictureOf( cache, 0, Qt::green ).pixelColor( 0, 0 ) == Qt::green && calls == 2 );
+
+            // The same size, but another date.
+            std::filesystem::last_write_time( file, std::filesystem::last_write_time( file ) + std::chrono::seconds( 5 ) );
+            CHECK( titleOf( cache, "later" ).name == "later" && calls == 3 );
+        }
+
+        // Problems with the database only cost time.
+        writeFile( path, QByteArray( 5000, 'x' ) );
+        calls = 0;
+        const QString logPath = dir.path() + "/test.log";
+        {
+            const LogFile log( logPath );
+            {
+                FileCache cache( path );
+                CHECK( titleOf( cache, "new" ).name == "new" && titleOf( cache, "other" ).name == "new" && calls == 1 );
+            }
+            FileCache unusable( dir.path() );
+            CHECK( titleOf( unusable, "a" ).name == "a" && titleOf( unusable, "b" ).name == "b" && calls == 3 );
+            FileCache none( {} );
+            CHECK( titleOf( none, "a" ).name == "a" && titleOf( none, "b" ).name == "b" && calls == 5 );
+        }
+        CHECK( readText( logPath ).count( "The cache is damaged" ) == 1 && readText( logPath ).count( "Cannot use the cache" ) == 1 );
+    }
+
+    // Shows a group of maps and one of videos again after opening the folder anew. Nothing may be read from the game files.
+    void testCachedGalleries( MainWindow & window, const QString & dir )
+    {
+        auto * tabs = window.findChild<QTabWidget *>();
+        const auto show = [&]() {
+            std::vector<QImage> pictures;
+            tabs->setCurrentWidget( window.maps() );
+            window.maps()->tree()->setCurrentItem( findItem( window.maps()->tree(), "Maps for fheroes2" ) );
+            QApplication::processEvents();
+            pictures.push_back( window.maps()->findChild<Gallery *>()->grab().toImage() );
+            tabs->setCurrentWidget( window.videos() );
+            window.videos()->tree()->setCurrentItem( window.videos()->tree()->topLevelItem( 0 ) );
+            QApplication::processEvents();
+            pictures.push_back( window.videos()->findChild<Gallery *>()->grab().toImage() );
+            return pictures;
+        };
+        const auto drawn = []() { return readText( "test_app.log" ).count( "Draw the " ); };
+        const std::vector<QImage> first = show();
+        const auto before = drawn();
+        CHECK( before > 0 );
+        CHECK( window.openGameFolder( dir ) );
+        CHECK( show() == first );
+        CHECK( drawn() == before );
     }
 
     // Has to come last because no event loop runs after that.
@@ -799,7 +917,7 @@ int main( int argc, char ** argv )
     QSettings::setDefaultFormat( QSettings::IniFormat );
     QSettings::setPath( QSettings::IniFormat, QSettings::UserScope, QFileInfo( settings.path() ).absoluteFilePath() );
 
-    MainWindow window;
+    MainWindow window( settings.path() + "/cache.sqlite" );
     window.setAttribute( Qt::WA_DontShowOnScreen );
     window.show();
     capture( window, "start" );
@@ -809,6 +927,7 @@ int main( int argc, char ** argv )
     testPartialPainting();
     testLog();
     testProblemLog();
+    testCache();
 
     const QString dir = qEnvironmentVariable( "HOMM2_DIR" );
     if ( dir.isEmpty() ) {
@@ -878,6 +997,8 @@ int main( int argc, char ** argv )
         CHECK( !terrain->isHidden() && terrain->child( 0 )->isHidden() && !findItem( window.tiles()->tree(), "Lava" )->isHidden() );
         window.tiles()->findChild<QLineEdit *>()->clear();
     }
+
+    testCachedGalleries( window, dir );
 
     // Opening the folder again replaces everything the browsers refer to.
     CHECK( window.openGameFolder( dir ) );

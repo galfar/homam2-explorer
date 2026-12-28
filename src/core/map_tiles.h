@@ -103,5 +103,5 @@ namespace h2::detail
 
     // Reads the title and the size, for which the beginning of the file is enough.
     constexpr size_t mp2HeaderSize = 428;
-    MapFile readMp2Header( const std::vector<uint8_t> & bytes );
+    MapHeader readMp2Header( const std::vector<uint8_t> & bytes );
 }

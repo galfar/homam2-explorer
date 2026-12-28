@@ -418,14 +418,14 @@ namespace
 
 namespace h2::detail
 {
-    MapFile readMp2Header( const std::vector<uint8_t> & bytes )
+    MapHeader readMp2Header( const std::vector<uint8_t> & bytes )
     {
         Reader reader( bytes );
         if ( reader.u32() != 0x5C ) {
             throw std::runtime_error( "not a map" );
         }
 
-        MapFile result;
+        MapHeader result;
         reader.seek( 58 );
         result.name = reader.text( 16 );
         reader.seek( mp2HeaderSize - 8 );
@@ -441,7 +441,7 @@ namespace h2::detail
 
     Map loadMp2( const std::vector<uint8_t> & bytes, const bool isExpansion )
     {
-        const MapFile header = readMp2Header( bytes );
+        const MapHeader header = readMp2Header( bytes );
         Map map;
         map.name = header.name;
         map.size = header.size;

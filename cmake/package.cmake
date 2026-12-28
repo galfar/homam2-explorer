@@ -12,9 +12,11 @@ install(FILES README.md LICENSE DESTINATION .)
 
 if(WIN32)
   # The build has already put the libraries and Qt plugins next to the program. The DirectX compiler is only for 3D.
+  # Of the database drivers only the one for SQLite is used.
   install(DIRECTORY $<TARGET_FILE_DIR:${main_target}>/ DESTINATION .
     FILES_MATCHING PATTERN "*.dll"
     PATTERN "files" EXCLUDE
+    REGEX "/qsql(ibase|mimer|oci|odbc|psql)\\.dll$" EXCLUDE
     PATTERN "dxcompiler.dll" EXCLUDE
     PATTERN "dxil.dll" EXCLUDE)
 

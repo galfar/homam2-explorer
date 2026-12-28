@@ -5,6 +5,7 @@
 #include "browser.h"
 #include "h2core/map.h"
 
+class FileCache;
 class ImageStore;
 class MapView;
 
@@ -16,8 +17,8 @@ class MapBrowser : public Browser
 public:
     explicit MapBrowser( QWidget * parent = nullptr );
 
-    // The store must outlive the browser or the next call.
-    void setContents( ImageStore * store, std::vector<h2::MapGroup> catalog );
+    // The store and the cache must outlive the browser or the next call.
+    void setContents( ImageStore * store, FileCache * cache, std::vector<h2::MapGroup> catalog );
 
     void exportSelection() override;
 
@@ -30,6 +31,7 @@ private:
     const h2::MapFile & mapOf( const QTreeWidgetItem * item ) const;
 
     ImageStore * _store = nullptr;
+    FileCache * _cache = nullptr;
     std::vector<h2::MapGroup> _catalog;
     MapView * _view;
 };

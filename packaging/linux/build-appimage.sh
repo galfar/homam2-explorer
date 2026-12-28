@@ -72,11 +72,28 @@ if [ "\${1:-}" = h2x ]; then
 fi
 HOOK
 
+# The Qt plugin of linuxdeploy adds the drivers of all databases, and fails because some need libraries that are not there.
+# It asks qmake where the plugins are, so it gets a folder of links to them with nothing but the driver for SQLite.
+qt_plugins=$("$QMAKE" -query QT_INSTALL_PLUGINS)
+plugins=$tools/qt-plugins
+rm -rf "$plugins"
+mkdir -p "$plugins/sqldrivers"
+for dir in "$qt_plugins"/*; do
+  [ "$(basename "$dir")" = sqldrivers ] || ln -s "$dir" "$plugins/"
+done
+ln -s "$qt_plugins/sqldrivers/libqsqlite.so" "$plugins/sqldrivers/"
+cat > "$tools/bin/qmake" <<WRAPPER
+#!/bin/bash
+"$QMAKE" "\$@" | sed 's|^QT_INSTALL_PLUGINS:.*|QT_INSTALL_PLUGINS:$plugins|'
+WRAPPER
+chmod +x "$tools/bin/qmake"
+
 # The tools are AppImages too, and containers cannot mount those.
 export APPIMAGE_EXTRACT_AND_RUN=1
 export LD_LIBRARY_PATH="$("$QMAKE" -query QT_INSTALL_LIBS)${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 export EXTRA_PLATFORM_PLUGINS="libqoffscreen.so;libqwayland-egl.so;libqwayland-generic.so"
 export EXTRA_QT_MODULES=waylandcompositor
+export QMAKE=$tools/bin/qmake
 export LDAI_RUNTIME_FILE=$tools/runtime-x86_64
 export LDAI_OUTPUT=$output
 

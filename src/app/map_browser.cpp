@@ -8,6 +8,7 @@
 #include <QDir>
 
 #include "export_dialog.h"
+#include "file_cache.h"
 #include "h2export/map_export.h"
 #include "image_store.h"
 #include "map_view.h"
@@ -16,18 +17,23 @@
 
 namespace
 {
-    // Draws the overview when it is first needed. The result is null if the map cannot be loaded.
-    std::function<QImage()> overviewLoader( const h2::MapFile & file, const h2::Palette & palette )
+    QImage drawOverview( const std::filesystem::path & path, const h2::Palette & palette )
     {
-        return [path = file.path, palette, isDrawn = false, image = QImage{}]() mutable {
+        const StepTiming timing( "Draw the overview of " + QString::fromStdString( path.filename().u8string() ) );
+        const h2::Map map = h2::loadMap( path );
+        // The largest maps have 144 tiles. All others are enlarged to the same size.
+        const int side = map.size * std::max( 1, 144 / map.size );
+        return opaqueImage( h2::drawOverview( map ), palette ).scaled( side, side );
+    }
+
+    // Gets the overview when it is first needed. The result is null if the map cannot be loaded.
+    std::function<QImage()> overviewLoader( const h2::MapFile & file, const h2::Palette & palette, FileCache * cache )
+    {
+        return [path = file.path, palette, cache, isDrawn = false, image = QImage{}]() mutable {
             if ( !isDrawn ) {
                 isDrawn = true;
-                const StepTiming timing( "Draw the overview of " + QString::fromStdString( path.filename().u8string() ) );
                 try {
-                    const h2::Map map = h2::loadMap( path );
-                    // The largest maps have 144 tiles. All others are enlarged to the same size.
-                    const int side = map.size * std::max( 1, 144 / map.size );
-                    image = opaqueImage( h2::drawOverview( map ), palette ).scaled( side, side );
+                    image = cache->picture( path, 0, [&]() { return drawOverview( path, palette ); } );
                 }
                 catch ( const std::exception & error ) {
                     // The reason is shown when the map is opened.
@@ -48,13 +54,14 @@ MapBrowser::MapBrowser( MapView * view, QWidget * parent )
     , _view( view )
 {}
 
-void MapBrowser::setContents( ImageStore * store, std::vector<h2::MapGroup> catalog )
+void MapBrowser::setContents( ImageStore * store, FileCache * cache, std::vector<h2::MapGroup> catalog )
 {
     tree()->clear();
     clearFilter();
     clearGallery();
     _view->clear();
     _store = store;
+    _cache = cache;
     _catalog = std::move( catalog );
 
     for ( const h2::MapGroup & group : _catalog ) {
@@ -92,7 +99,7 @@ void MapBrowser::showItem( QTreeWidgetItem * item )
 
     std::vector<GalleryItem> items;
     for ( const QTreeWidgetItem * child : visibleChildren( item ) ) {
-        items.push_back( { child->text( 0 ), overviewLoader( mapOf( child ), _store->palette() ) } );
+        items.push_back( { child->text( 0 ), overviewLoader( mapOf( child ), _store->palette(), _cache ) } );
     }
     const QString info = tr( "%1, maps: %2" ).arg( item->text( 0 ) ).arg( items.size() );
     showGallery( std::move( items ), info );

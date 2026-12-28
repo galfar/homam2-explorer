@@ -23,7 +23,7 @@ artifacts. This needs a GitHub account. Unpack a ZIP file anywhere and start `h2
   command line program: `./homam2-explorer-linux-x64.AppImage h2x unit phoenix`.
   If AppImageLauncher opens and says "Not an AppImage", start the file from a terminal instead.
 - **Linux, ZIP**: smaller, for the same systems. Qt and SDL come from the package manager:
-  `sudo apt install libqt6widgets6 qt6-qpa-plugins libsdl2-2.0-0 libsdl2-mixer-2.0-0`
+  `sudo apt install libqt6widgets6 qt6-qpa-plugins libqt6sql6-sqlite libsdl2-2.0-0 libsdl2-mixer-2.0-0`
 
 The Windows ZIP and the AppImage include [Qt](https://www.qt.io) under the LGPL v3. The AppImage also has the sound font
 TimGM6mb by Tim Brechbill (GPL v2) for MIDI music.
@@ -56,7 +56,7 @@ your vcpkg may be older than the `builtin-baseline` in `vcpkg.json`: update it (
 the build folder and configure again.
 
 **Linux and macOS**, with CMake 3.25+, Ninja, SDL2, SDL2_mixer and zlib from the package manager.
-On Ubuntu: `sudo apt install ninja-build libsdl2-dev libsdl2-mixer-dev zlib1g-dev qt6-base-dev`.
+On Ubuntu: `sudo apt install ninja-build libsdl2-dev libsdl2-mixer-dev zlib1g-dev qt6-base-dev libqt6sql6-sqlite`.
 
 ```
 cmake --preset unix
@@ -73,6 +73,10 @@ Settings are stored in `%APPDATA%\galfar.github.io\HoMaM2 Explorer.ini` on Windo
 If something goes wrong, look into the log file. It is `%LOCALAPPDATA%\galfar.github.io\HoMaM2 Explorer\h2explorer.log` on
 Windows and `~/.local/share/galfar.github.io/HoMaM2 Explorer/h2explorer.log` on Linux.
 It also has the times that opening, showing and exporting things took. Start with `--timings` to see their single steps too.
+
+The titles of the maps and the small pictures of maps, sounds and videos are remembered in the file `cache.sqlite` next to the log,
+so that they appear faster the next time. They are read again when a game file changes. You can delete the file while the program
+is not running.
 
 Select a group or file in the tree to see everything inside it, and double-click a picture to open it.
 Zoom with the slider or Ctrl + mouse wheel. Ctrl+E exports the selection, the last export folder is remembered.

@@ -6,6 +6,7 @@
 #include <QMainWindow>
 
 class AssetBrowser;
+class FileCache;
 class ImageBrowser;
 class ImageStore;
 class MapBrowser;
@@ -22,7 +23,8 @@ class MainWindow : public QMainWindow
     Q_OBJECT
 
 public:
-    explicit MainWindow( QWidget * parent = nullptr );
+    // Keeps the FileCache at the given path. If it is empty, nothing is remembered.
+    explicit MainWindow( const QString & cachePath = {}, QWidget * parent = nullptr );
     ~MainWindow() override;
 
     // Shows the progress until everything is there, meanwhile the window stays responsive.
@@ -89,6 +91,7 @@ private:
     void endProgress();
     void showProgress( const QString & step, int percent );
 
+    std::unique_ptr<FileCache> _cache;
     std::unique_ptr<ImageStore> _store;
     QStackedWidget * _pages;
     QWidget * _progressPage;

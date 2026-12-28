@@ -7,6 +7,7 @@
 #include <QSettings>
 #include <QSysInfo>
 
+#include "file_cache.h"
 #include "log_file.h"
 #include "main_window.h"
 #include "timing.h"
@@ -19,7 +20,8 @@ namespace
                           << QDir::toNativeSeparators( QApplication::applicationFilePath() );
         qInfo().noquote() << "Qt" << qVersion() << "(built with " QT_VERSION_STR "), platform" << QApplication::platformName() + ", system"
                           << QSysInfo::prettyProductName() + "," << QSysInfo::currentCpuArchitecture();
-        qInfo().noquote() << "Settings in" << QDir::toNativeSeparators( QSettings().fileName() );
+        qInfo().noquote() << "Settings in" << QDir::toNativeSeparators( QSettings().fileName() ) + ", cache in"
+                          << QDir::toNativeSeparators( FileCache::defaultPath() );
     }
 
     // The game folder to open at the start, empty if there is none.
@@ -79,7 +81,7 @@ int main( int argc, char ** argv )
     logStart();
     const QString dir = findGameFolder( arguments.positionalArguments().value( 0 ) );
 
-    MainWindow window;
+    MainWindow window( FileCache::defaultPath() );
     if ( !dir.isEmpty() ) {
         // Not right now, because closing the window can only end the opening when the program runs already.
         window.openGameFolderLater( dir );

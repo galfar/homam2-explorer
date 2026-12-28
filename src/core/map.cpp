@@ -113,23 +113,30 @@ namespace
         return h2::detail::makeId( path.filename().u8string() );
     }
 
-    h2::MapFile readHeader( const fs::path & path )
+    h2::MapHeader readHeader( const fs::path & path )
     {
+        if ( !isFh2m( path ) ) {
+            return h2::detail::readMp2Header( h2::detail::readBytes( path, h2::detail::mp2HeaderSize ) );
+        }
+        // These files are small.
+        try {
+            const h2::Map map = h2::detail::loadFh2m( h2::detail::readBytes( path ) );
+            return { map.name, map.size };
+        }
+        catch ( const h2::UnsupportedMapVersion & ) {
+            // Listed by its file name.
+            return {};
+        }
+    }
+
+    h2::MapFile describeFile( const fs::directory_entry & entry, const h2::MapHeaderCache & cache )
+    {
+        const fs::path & path = entry.path();
+        const auto read = [&path]() { return readHeader( path ); };
+        const h2::MapHeader header = cache ? cache( entry, read ) : read();
         h2::MapFile file;
-        if ( isFh2m( path ) ) {
-            // These files are small.
-            try {
-                const h2::Map map = h2::detail::loadFh2m( h2::detail::readBytes( path ) );
-                file.name = map.name;
-                file.size = map.size;
-            }
-            catch ( const h2::UnsupportedMapVersion & ) {
-                // Listed by its file name.
-            }
-        }
-        else {
-            file = h2::detail::readMp2Header( h2::detail::readBytes( path, h2::detail::mp2HeaderSize ) );
-        }
+        file.name = header.name;
+        file.size = header.size;
         file.path = path;
         file.id = idOf( path );
         if ( const std::optional<Scenario> scenario = scenarioOf( path ) ) {
@@ -141,19 +148,20 @@ namespace
         return file;
     }
 
-    void findMapFiles( const fs::path & dir, std::vector<fs::path> & files )
+    void findMapFiles( const fs::path & dir, std::vector<fs::directory_entry> & files )
     {
         std::error_code ec;
         for ( fs::directory_iterator it( dir, ec ), end; !ec && it != end; it.increment( ec ) ) {
             if ( h2::isMapFile( it->path() ) ) {
-                files.push_back( it->path() );
+                files.push_back( *it );
             }
         }
     }
 
     // The groups are first those of the campaigns, then one for each format.
-    void addMap( const fs::path & path, std::vector<h2::MapGroup> & groups )
+    void addMap( const fs::directory_entry & file, const h2::MapHeaderCache & cache, std::vector<h2::MapGroup> & groups )
     {
+        const fs::path & path = file.path();
         const std::optional<Scenario> scenario = scenarioOf( path );
         std::vector<h2::MapFile> & maps = groups[scenario ? static_cast<size_t>( scenario->campaign ) : campaignCount + formatOf( path )].maps;
         const std::string id = idOf( path );
@@ -161,7 +169,7 @@ namespace
             return;
         }
         try {
-            maps.push_back( readHeader( path ) );
+            maps.push_back( describeFile( file, cache ) );
         }
         catch ( const std::runtime_error & ) {
             // Not worth to stop for, there can be anything in this folder.
@@ -278,7 +286,7 @@ namespace h2
         return it == tile.ground.rend() ? nullptr : &*it;
     }
 
-    std::vector<MapGroup> mapCatalog( const GameData & data, const MapProgress & progress )
+    std::vector<MapGroup> mapCatalog( const GameData & data, const MapProgress & progress, const MapHeaderCache & cache )
     {
         std::vector<MapGroup> groups;
         for ( int i = 0; i < campaignCount; ++i ) {
@@ -288,7 +296,7 @@ namespace h2
             groups.push_back( { format.title, {} } );
         }
 
-        std::vector<fs::path> files;
+        std::vector<fs::directory_entry> files;
         if ( const fs::path dir = detail::findChild( data.gameDir(), "maps" ); !dir.empty() ) {
             findMapFiles( dir, files );
         }
@@ -297,7 +305,7 @@ namespace h2
             if ( progress ) {
                 progress( i, files.size() );
             }
-            addMap( files[i], groups );
+            addMap( files[i], cache, groups );
         }
 
         for ( MapGroup & group : groups ) {

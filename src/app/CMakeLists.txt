@@ -12,6 +12,8 @@ add_library(h2app STATIC
   browser.h
   export_dialog.cpp
   export_dialog.h
+  file_cache.cpp
+  file_cache.h
   gallery.cpp
   gallery.h
   image_browser.cpp
@@ -55,7 +57,7 @@ add_library(h2app STATIC
   zoom_slider.h)
 
 target_include_directories(h2app PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(h2app PUBLIC h2core h2export Qt6::Widgets PRIVATE SDL2::SDL2 SDL2_mixer::SDL2_mixer h2_warnings)
+target_link_libraries(h2app PUBLIC h2core h2export Qt6::Widgets PRIVATE Qt6::Sql SDL2::SDL2 SDL2_mixer::SDL2_mixer h2_warnings)
 
 # __DATE__ would be the day on which the file that uses it was last compiled.
 set(build_date_dir ${CMAKE_CURRENT_BINARY_DIR}/generated)

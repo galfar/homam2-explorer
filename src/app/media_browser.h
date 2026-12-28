@@ -5,6 +5,7 @@
 #include "browser.h"
 #include "h2core/media.h"
 
+class FileCache;
 class MediaView;
 
 // A tab for sounds, music or videos.
@@ -15,7 +16,8 @@ class MediaBrowser : public Browser
 public:
     explicit MediaBrowser( QWidget * parent = nullptr );
 
-    void setContents( std::vector<h2::MediaGroup> catalog );
+    // The cache must outlive the browser or the next call.
+    void setContents( FileCache * cache, std::vector<h2::MediaGroup> catalog );
 
     void exportSelection() override;
 
@@ -32,6 +34,7 @@ private:
 
     const h2::MediaFile & fileOf( const QTreeWidgetItem * item ) const;
 
+    FileCache * _cache = nullptr;
     std::vector<h2::MediaGroup> _catalog;
     MediaView * _view;
 };

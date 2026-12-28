@@ -25,6 +25,7 @@
 
 #include "about_dialog.h"
 #include "asset_browser.h"
+#include "file_cache.h"
 #include "h2core/asset.h"
 #include "h2core/catalog.h"
 #include "h2core/map.h"
@@ -64,9 +65,9 @@ namespace
 
     // 'progress' gets a description and the percentage that is done. Exceptions from it end the loading.
     template <typename Progress>
-    Contents loadContents( const QString & dir, const Progress & progress )
+    Contents loadContents( const QString & dir, const QString & cachePath, const Progress & progress )
     {
-        // Reading the maps takes most of the time by far, then come the videos.
+        // Reading the maps takes most of the time by far if they are not in the cache, then come the videos.
         constexpr int mapsBegin = 5;
         constexpr int mapsEnd = 80;
 
@@ -78,10 +79,15 @@ namespace
         contents.artifacts = timed( "List artifacts", [&]() { return h2::artifactCatalog( data ); } );
         contents.mapObjects = timed( "List map objects", [&]() { return h2::mapObjectCatalog( data ); } );
         contents.maps = timed( "List maps", [&]() {
-            return h2::mapCatalog( data, [&]( const size_t done, const size_t total ) {
-                progress( MainWindow::tr( "Reading map %1 of %2…" ).arg( done + 1 ).arg( total ),
-                          mapsBegin + static_cast<int>( done * ( mapsEnd - mapsBegin ) / total ) );
-            } );
+            // The one of the window belongs to another thread.
+            FileCache cache( cachePath );
+            return h2::mapCatalog(
+                data,
+                [&]( const size_t done, const size_t total ) {
+                    progress( MainWindow::tr( "Reading map %1 of %2…" ).arg( done + 1 ).arg( total ),
+                              mapsBegin + static_cast<int>( done * ( mapsEnd - mapsBegin ) / total ) );
+                },
+                [&]( const auto & file, const auto & read ) { return cache.mapHeader( file, read ); } );
         } );
         progress( MainWindow::tr( "Looking for sounds, music and videos…" ), mapsEnd );
         contents.sounds = timed( "List sounds", [&]() { return h2::soundCatalog( data ); } );
@@ -97,8 +103,9 @@ namespace
     {};
 }
 
-MainWindow::MainWindow( QWidget * parent )
+MainWindow::MainWindow( const QString & cachePath, QWidget * parent )
     : QMainWindow( parent )
+    , _cache( std::make_unique<FileCache>( cachePath ) )
     , _pages( new QStackedWidget )
     , _progressPage( new QWidget )
     , _progressTitle( new QLabel )
@@ -197,7 +204,7 @@ bool MainWindow::openGameFolder( const QString & dir )
     std::atomic<bool> isCancelled = false;
     const std::unique_ptr<QThread> thread( QThread::create( [&]() {
         try {
-            contents = loadContents( dir, [&]( const QString & step, const int percent ) {
+            contents = loadContents( dir, _cache->path(), [&]( const QString & step, const int percent ) {
                 if ( isCancelled ) {
                     throw Cancelled{};
                 }
@@ -248,10 +255,10 @@ bool MainWindow::openGameFolder( const QString & dir )
         _spells->setContents( store, std::move( contents.spells ) );
         _artifacts->setContents( store, std::move( contents.artifacts ) );
         _mapObjects->setContents( store, std::move( contents.mapObjects ) );
-        _maps->setContents( store, std::move( contents.maps ) );
-        _sounds->setContents( std::move( contents.sounds ) );
-        _music->setContents( std::move( contents.music ) );
-        _videos->setContents( std::move( contents.videos ) );
+        _maps->setContents( store, _cache.get(), std::move( contents.maps ) );
+        _sounds->setContents( _cache.get(), std::move( contents.sounds ) );
+        _music->setContents( _cache.get(), std::move( contents.music ) );
+        _videos->setContents( _cache.get(), std::move( contents.videos ) );
         _sprites->setContents( store, contents.sprites );
         _tiles->setContents( store, contents.tiles );
         _store = std::move( contents.store );

@@ -16,12 +16,13 @@ MediaBrowser::MediaBrowser( MediaView * view, QWidget * parent )
     , _view( view )
 {}
 
-void MediaBrowser::setContents( std::vector<h2::MediaGroup> catalog )
+void MediaBrowser::setContents( FileCache * cache, std::vector<h2::MediaGroup> catalog )
 {
     tree()->clear();
     clearFilter();
     clearGallery();
     _view->clear();
+    _cache = cache;
     _catalog = std::move( catalog );
 
     for ( const h2::MediaGroup & group : _catalog ) {
@@ -60,7 +61,7 @@ void MediaBrowser::showItem( QTreeWidgetItem * item )
 
     std::vector<GalleryItem> items;
     for ( const QTreeWidgetItem * child : visibleChildren( item ) ) {
-        items.push_back( { child->text( 0 ), mediaPictureLoader( fileOf( child ) ) } );
+        items.push_back( { child->text( 0 ), mediaPictureLoader( fileOf( child ), _cache ) } );
     }
     const QString info = tr( "%1, files: %2" ).arg( item->text( 0 ) ).arg( items.size() );
     showGallery( std::move( items ), info );

@@ -215,6 +215,24 @@ When bumping the submodule, check these: the numbers in `test_assets.cpp`, `test
 What cannot be shown is reported in the window and by `logProblem()` in the log, each problem once per opened game folder. That the
 images of fheroes2 are missing is one problem, no matter how many objects need them.
 
+### Cache
+
+`FileCache` in the app keeps what is slow to read but small, in the SQLite database `cache.sqlite` next to the log:
+
+| Table | Contents | Saves |
+|---|---|---|
+| `maps` | Title and size of each map | Opening every map file when a game folder opens |
+| `pictures` | PNG of map overviews, waveforms and video thumbnails | Loading whole maps and videos for the galleries |
+
+- An entry belongs to a path, and for archives and CD images also to a place inside. It counts only while the size and the date of
+  the file are the same.
+- Everything is thrown away when the version of fheroes2 or `contentsVersion` in `file_cache.cpp` changes. Increase the latter when
+  the tables or the pictures change.
+- Files that cannot be read are not remembered, so their problems still get into the log.
+- `h2core` knows nothing about the database, `mapCatalog()` only takes a function that may avoid the reading.
+- A database connection belongs to one thread. The thread that opens the game folder therefore has a `FileCache` of its own.
+- Decoded sprites are not in it: there are about 250 MB of them, and a single file is decoded quickly.
+
 ### Pixels
 
 Sprites have a palette index and a *transform* value per pixel: 0 draws, 1 is transparent, higher values recolour

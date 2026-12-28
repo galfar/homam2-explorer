@@ -20,13 +20,20 @@ namespace h2
         struct MapTiles;
     }
 
+    // What mapCatalog() reads from a map file.
+    struct MapHeader
+    {
+        std::string name; // the title chosen by the author, can be empty
+        int size = 0; // all maps are squares, this is the length of a side in tiles, 0 if the version is not supported
+    };
+
     // A map file, as listed by mapCatalog().
     struct MapFile
     {
         std::filesystem::path path;
         std::string id; // made from the file name, for example "4horse-mx2"
         std::string name; // the title chosen by the author, or the name of the scenario if it belongs to a campaign
-        int size = 0; // all maps are squares, this is the length of a side in tiles, 0 if the version is not supported
+        int size = 0; // as in MapHeader
     };
 
     struct MapGroup
@@ -71,7 +78,10 @@ namespace h2
     // those of an unsupported version, so that loadMap() can tell what is wrong with them.
     // This reads a part of every file, so 'progress' is called before each one. Exceptions from it end the search.
     using MapProgress = std::function<void( size_t done, size_t total )>;
-    std::vector<MapGroup> mapCatalog( const GameData & data, const MapProgress & progress = {} );
+    // 'cache' can avoid the reading: it returns a header that it has remembered, or calls 'read' and returns the result.
+    // It has to let the exceptions of 'read' pass. The size and the date in 'file' are already known on most platforms.
+    using MapHeaderCache = std::function<MapHeader( const std::filesystem::directory_entry & file, const std::function<MapHeader()> & read )>;
+    std::vector<MapGroup> mapCatalog( const GameData & data, const MapProgress & progress = {}, const MapHeaderCache & cache = {} );
 
     // Finds a map by ID, file name or title, ignoring case. Returns nullptr if there is none.
     const MapFile * findMap( const std::vector<MapGroup> & catalog, std::string_view name );
