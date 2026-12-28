@@ -26,6 +26,6 @@ namespace h2
         std::vector<Sequence> parts;
     };
 
-    // Timing is that of fheroes2 at its default battle speed.
+    // Timing is close to that of fheroes2 at its default battle speed, but movement is slower.
     UnitSequences unitSequences( const UnitAnimations & animations );
 }

@@ -10,6 +10,10 @@ namespace
     constexpr int defaultFrameMs = 120;
     constexpr int idleFrameMs = 160;
 
+    // How many times slower than in the game units move. At the speed of the game the frames
+    // change about twice as fast as those of an attack, too fast to see them well.
+    constexpr double moveSlowdown = 1.5;
+
     const h2::Animation * find( const h2::UnitAnimations & animations, const std::string_view name )
     {
         const auto it = std::find_if( animations.animations.begin(), animations.animations.end(), [name]( const h2::Animation & a ) { return a.name == name; } );
@@ -64,7 +68,9 @@ namespace h2
         add( std::move( stand ) );
 
         Sequence move = join( animations, "Move", { "move-tile-start", "move", "move-tile-end" } );
-        const int moveFrameMs = divideTime( animations.moveSpeed, move.frames.size() );
+        // All movement of a unit has the same pace. The game fits "move-one" into the time of one tile too,
+        // but for flying units it also has the take-off and landing, so its frames would only flash by.
+        const int moveFrameMs = divideTime( static_cast<uint32_t>( animations.moveSpeed * moveSlowdown ), move.frames.size() );
         move.frameMs = moveFrameMs;
         move.loops = true;
         add( std::move( move ) );
@@ -72,7 +78,7 @@ namespace h2
         // Liches have no animation of their own for this.
         Sequence moveOne = find( animations, "move-one" ) != nullptr ? join( animations, "Move one tile", { "move-one" } )
                                                                     : join( animations, "Move one tile", { "move-start", "move", "move-stop" } );
-        moveOne.frameMs = divideTime( animations.moveSpeed, moveOne.frames.size() );
+        moveOne.frameMs = moveFrameMs;
         add( std::move( moveOne ) );
 
         add( join( animations, "Attack up", { "attack-top", "attack-top-end" } ) );
@@ -103,9 +109,6 @@ namespace h2
                 Sequence idle = part;
                 idle.title = "Idle " + animation.name.substr( animation.name.size() - 1 );
                 add( std::move( idle ) );
-            }
-            else if ( animation.name == "move-one" ) {
-                part.frameMs = divideTime( animations.moveSpeed, part.frames.size() );
             }
             else if ( startsWith( animation.name, "move" ) ) {
                 part.frameMs = moveFrameMs;

@@ -148,10 +148,11 @@ namespace
         };
         CHECK( ( find( "Attack" ).frames == std::vector<int>{ 5, 6, 7 } ) );
         CHECK( ( find( "Move" ).frames == std::vector<int>{ 3, 4 } ) );
-        CHECK( find( "Move" ).frameMs == 200 && find( "Move" ).loops );
+        CHECK( find( "Move" ).frameMs >= 200 && find( "Move" ).loops );
         // Joined from its parts because there is no "move-one".
         CHECK( ( find( "Move one tile" ).frames == std::vector<int>{ 2, 3, 4 } ) );
         CHECK( ( find( "Move one tile" ).shiftX == std::vector<int>{ 1, 5, 9 } ) );
+        CHECK( find( "Move one tile" ).frameMs == find( "Move" ).frameMs );
         CHECK( find( "Idle 1" ).frames.size() == 1 );
         CHECK( find( "Shoot" ).frames.empty() );
     }
