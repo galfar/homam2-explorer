@@ -975,6 +975,20 @@ int main( int argc, char ** argv )
         capture( window, "frame" );
     }
 
+    // A file with a single image shows it directly, like the image itself.
+    if ( QTreeWidgetItem * heroes = select( window, window.sprites(), "HEROES.ICN", "file_single" ) ) {
+        CHECK( heroes->childCount() == 1 );
+        auto * gallery = window.sprites()->findChild<Gallery *>();
+        auto * view = window.sprites()->findChild<ImageView *>();
+        CHECK( view->isVisible() && !gallery->isVisible() );
+        const QImage direct = view->grab().toImage();
+        window.sprites()->tree()->setCurrentItem( heroes->child( 0 ) );
+        QApplication::processEvents();
+        CHECK( view->grab().toImage() == direct );
+        window.sprites()->tree()->setCurrentItem( findItem( window.sprites()->tree(), "PHOENIX.ICN" ) );
+        CHECK( gallery->isVisible() && !view->isVisible() );
+    }
+
     auto * filter = window.sprites()->findChild<QLineEdit *>();
     filter->setText( "phoenix" );
     CHECK( !findItem( window.sprites()->tree(), "PHOENIX.ICN" )->isHidden() );

@@ -50,6 +50,10 @@ void AssetBrowser::showItem( QTreeWidgetItem * item )
     if ( item == nullptr || _store == nullptr ) {
         return;
     }
+    if ( item->type() == GroupItem && item->childCount() == 1 ) {
+        // A gallery would have just one card.
+        item = item->child( 0 );
+    }
     if ( item->type() != GroupItem ) {
         _view->setAsset( *_store, assetOf( item ) );
         showView( tr( "ID: %1" ).arg( QString::fromStdString( assetOf( item ).id ) ) );

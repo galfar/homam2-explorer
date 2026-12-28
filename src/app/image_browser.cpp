@@ -118,11 +118,26 @@ void ImageBrowser::addFrames( QTreeWidgetItem * parent )
     parent->setChildIndicatorPolicy( QTreeWidgetItem::DontShowIndicatorWhenChildless );
 }
 
+QTreeWidgetItem * ImageBrowser::singleFrame( QTreeWidgetItem * item )
+{
+    QTreeWidgetItem * inner = item;
+    while ( inner->type() != FrameItem ) {
+        addFrames( inner );
+        if ( inner->childCount() != 1 ) {
+            return item;
+        }
+        inner = inner->child( 0 );
+    }
+    return inner;
+}
+
 void ImageBrowser::showItem( QTreeWidgetItem * item )
 {
     if ( item == nullptr || _store == nullptr ) {
         return;
     }
+    // A big image would be hard to see on the only card of a gallery.
+    item = singleFrame( item );
 
     const QString file = fileOf( item );
 
@@ -148,7 +163,6 @@ void ImageBrowser::showItem( QTreeWidgetItem * item )
     std::vector<GalleryItem> items;
     QString info;
     if ( item->type() == FileItem || item->type() == SubgroupItem ) {
-        addFrames( item );
         for ( const QTreeWidgetItem * child : visibleChildren( item ) ) {
             const bool isRange = child->type() == SubgroupItem;
             const int number = child->data( 0, isRange ? sampleRole : frameRole ).toInt();
