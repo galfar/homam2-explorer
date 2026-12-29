@@ -115,7 +115,13 @@ UnitView::UnitView( QWidget * parent )
     layout->addLayout( middle, 1 );
 
     connect( _variant, &QComboBox::currentIndexChanged, this, &UnitView::load );
-    connect( _list, &QListWidget::currentRowChanged, this, &UnitView::showSequence );
+    // Only what the user selects gets here, loading a unit blocks the signal.
+    connect( _list, &QListWidget::currentRowChanged, this, [this]( const int row ) {
+        if ( const QListWidgetItem * item = _list->item( row ) ) {
+            _chosen = item->text();
+        }
+        showSequence( row );
+    } );
     connect( _playButton, &QToolButton::clicked, this, [this]() { setPlaying( !_playing ); } );
     connect( _position, &QSlider::valueChanged, this, [this]( const int number ) {
         setPlaying( false );
@@ -193,9 +199,6 @@ void UnitView::loadVariant( const h2::Variant variant )
 
     _frames = _store->convert( images );
 
-    // Keep the selected animation when switching to another unit or variant.
-    const QString selected = _list->currentItem() == nullptr ? QString{} : _list->currentItem()->text();
-
     h2::UnitSequences sequences = h2::unitSequences( animations );
     const QSignalBlocker blocker( _list );
     _list->clear();
@@ -236,7 +239,8 @@ void UnitView::loadVariant( const h2::Variant variant )
     _image->setArea( QRectF( center.x() - halfWidth, center.y() - halfHeight, 2 * halfWidth, 2 * halfHeight ) );
     _image->centerOn( center );
 
-    const QList<QListWidgetItem *> same = selected.isEmpty() ? QList<QListWidgetItem *>{} : _list->findItems( selected, Qt::MatchExactly );
+    // Keep the chosen animation when switching to another unit or variant, also after units that do not have it.
+    const QList<QListWidgetItem *> same = _chosen.isEmpty() ? QList<QListWidgetItem *>{} : _list->findItems( _chosen, Qt::MatchExactly );
     _list->setCurrentRow( same.isEmpty() ? 1 : _list->row( same.front() ) );
     showSequence( _list->currentRow() );
 }

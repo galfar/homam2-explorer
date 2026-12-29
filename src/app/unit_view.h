@@ -65,6 +65,7 @@ private:
     Frames _frames;
     std::vector<h2::Sequence> _sequences; // match the rows of the list, headings have no frames
     const h2::Sequence * _current = nullptr;
+    QString _chosen; // list entry the user picked last, units without it show the first animation instead
     QTimer _timer;
     bool _playing = true;
     SoundPlayer _player;

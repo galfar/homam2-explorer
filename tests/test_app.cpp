@@ -879,6 +879,20 @@ namespace
         select( window, browser, "Knight", "units_race" );
         CHECK( browser->findChild<Gallery *>()->model()->rowCount() == 11 );
 
+        // The chosen animation stays, and comes back after a unit that does not have it.
+        const auto animationOf = [&]( const QString & unit ) {
+            select( window, browser, unit, "unit_animation" );
+            return browser->findChild<QListWidget *>()->currentItem()->text().trimmed();
+        };
+        CHECK( animationOf( "Archer" ) == "Stand" );
+        selectAnimation( browser, "Shoot" );
+        CHECK( animationOf( "Ranger" ) == "Shoot" );
+        CHECK( animationOf( "Pikeman" ) == "Stand" );
+        CHECK( animationOf( "Swordsman" ) == "Stand" );
+        CHECK( animationOf( "Archer" ) == "Shoot" );
+        selectAnimation( browser, "Attack" );
+        CHECK( animationOf( "Pikeman" ) == "Attack" );
+
         select( window, browser, "Phoenix", "unit_phoenix" );
         selectAnimation( browser, "Two-tile attack" );
         capture( window, "unit_phoenix_attack" );
