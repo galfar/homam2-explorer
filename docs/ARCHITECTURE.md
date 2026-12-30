@@ -65,7 +65,7 @@ of all 162 maps, pictures and JSON, have the same contents as on Windows.
 | Spells, artifacts | C++ tables | `spell/`, `resource/artifact*` | Direct |
 | Map objects | C++ tables | `maps/map_object_info` | Direct |
 | Sounds | 82M (8-bit mono PCM, 22050 Hz) | `agg/m82` | Add a WAV header |
-| Music | XMI | `Music::Xmi2Mid` | Converts to MIDI, which SDL_mixer plays |
+| Music | XMI | `Music::Xmi2Mid` | Converts to MIDI, which FluidSynth plays |
 | Video | SMK | `thirdparty/libsmacker` | Direct. `engine/smk_decoder` can only read from a path |
 | Maps | FH2M | `Maps::Map_Format::loadMap` | Direct |
 | Maps | MP2, MX2 | `MP2::loadTile`, `MP2::loadAddon` | Tiles only. `World::LoadMapMP2` starts a game: it replaces random objects and fills the global `World` |
@@ -128,6 +128,7 @@ tables and lists.
 ```mermaid
 flowchart TD
     GUI["app: Qt 6 Widgets GUI"] --> CORE
+    GUI --> FS["FluidSynth"]
     GUI --> EXP["h2export: PNG, JSON, WAV, MIDI, AVI"]
     CLI["cli: h2x"] --> EXP
     CLI --> CORE
@@ -289,15 +290,20 @@ An `h2::MediaFile` says where a file is: on its own, in an archive or in the CD 
 an image (raw sectors of 2352 bytes, ISO 9660) and has all campaign videos, so `h2core` reads it directly. The titles of units'
 and spells' sounds and of music come from fheroes2's tables. Videos have none, so theirs are derived from file names.
 
-`MediaView` plays all three. Its clock is the time since playing started. SDL plays sounds, SDL_mixer plays music.
+`MediaView` plays all three. Its clock is the time since playing started. SDL plays sounds, SDL_mixer plays recorded music and
+FluidSynth plays MIDI.
 When a file ends, `MediaView` tells `MediaBrowser`, which selects the next one if music plays as a playlist.
 The audio device is freed when a tab is hidden, because some systems let only one player have it.
 
+- **FluidSynth plays MIDI** directly, because SDL_mixer cannot seek in it. `MidiPlayer` lets it make the samples and gives them
+  to SDL. FluidSynth seeks in ticks, so `h2::midiTicks()` converts the time. Notes that began before that place are not heard.
 - **MIDI needs a SoundFont**: the one from the options, else `files/soundfonts` of an installed fheroes2, which has just the
-  instruments of this game. FluidSynth plays it, a library that SDL_mixer uses on all systems. Without a SoundFont, SDL_mixer
-  lets Windows play MIDI and tries its default file elsewhere. It reports no error if a SoundFont is damaged, there is just no
-  sound, so `h2::isSoundFont()` looks at the file first.
-- **vcpkg's SDL2_mixer cannot play MIDI, MP3 or FLAC.** `cmake/vcpkg-ports` has a copy of the port that can. Update it
+  instruments of this game, else `SDL_SOUNDFONTS` or the default of the system. On Windows that is `gm.dls`, the instruments
+  that Windows itself plays MIDI with. The FluidSynth from vcpkg can read such files.
+- **The volume** follows the same curve as in fheroes2. Sounds are converted to floating point for it, because the 8 bits they
+  have are too few to make them quieter without noise.
+- **Headers with `Q_OBJECT` must not include `<filesystem>` first.** `moc` of Qt 6.2 fails with a parse error then.
+- **vcpkg's SDL2_mixer cannot play MP3 or FLAC.** `cmake/vcpkg-ports` has a copy of the port that can. Update it
   together with the `builtin-baseline`.
 - **libsmacker trusts its input.** It ends the program or writes past its buffers if sizes in a file are wrong, so `h2::Video`
   checks all of them first.

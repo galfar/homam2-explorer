@@ -43,6 +43,12 @@ public:
     // again after a pause.
     void setAnimation( int speed, bool repeats, int pauseMs );
 
+    // Of the unit's sounds, in percent.
+    void setVolume( int percent )
+    {
+        _player.setVolume( percent );
+    }
+
     ImageView * imageView() const
     {
         return _image;

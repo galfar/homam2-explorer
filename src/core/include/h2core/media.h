@@ -68,6 +68,10 @@ namespace h2
     // Converts the game's own XMI format to MIDI.
     Music loadMusic( const MediaFile & file );
 
+    // MIDI files count time in ticks, whose length can change on the way. Converts a time since the start of a file with one
+    // track, such as those of loadMusic(), to ticks. The end counts for any later time.
+    int midiTicks( const std::vector<uint8_t> & midi, double seconds );
+
     // Decodes a video frame by frame.
     class Video
     {

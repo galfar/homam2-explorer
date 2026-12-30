@@ -1,5 +1,5 @@
-# The port of vcpkg 2026.10.16 with one change: it also builds the decoders for MIDI (by the operating system), MP3 and
-# FLAC that come with SDL_mixer or the system. The original port leaves them out, and with them all of the game's own music.
+# The port of vcpkg 2026.10.16 with one change: it also builds the decoders for MP3 and FLAC that come with
+# SDL_mixer. The original port leaves them out.
 vcpkg_from_github(
     OUT_SOURCE_PATH SOURCE_PATH
     REPO libsdl-org/SDL_mixer
@@ -23,12 +23,7 @@ vcpkg_check_features(
         opusfile SDL2MIXER_OPUS
 )
 
-set(NATIVE_MIDI OFF)
-if((VCPKG_TARGET_IS_WINDOWS AND NOT VCPKG_TARGET_IS_UWP) OR VCPKG_TARGET_IS_OSX)
-    set(NATIVE_MIDI ON)
-endif()
-
-if(NATIVE_MIDI OR "fluidsynth" IN_LIST FEATURES OR "timidity" IN_LIST FEATURES)
+if("fluidsynth" IN_LIST FEATURES OR "timidity" IN_LIST FEATURES)
     list(APPEND FEATURE_OPTIONS "-DSDL2MIXER_MIDI=ON")
 else()
     list(APPEND FEATURE_OPTIONS "-DSDL2MIXER_MIDI=OFF")
@@ -54,7 +49,7 @@ vcpkg_cmake_configure(
         -DSDL2MIXER_VORBIS="VORBISFILE"
         -DSDL2MIXER_FLAC=ON
         -DSDL2MIXER_FLAC_DRFLAC=ON
-        -DSDL2MIXER_MIDI_NATIVE=${NATIVE_MIDI}
+        -DSDL2MIXER_MIDI_NATIVE=OFF
         -DSDL2MIXER_MP3=ON
         -DSDL2MIXER_MP3_MINIMP3=ON
         -DSDL2MIXER_MOD_XMP_SHARED=${BUILD_SHARED}

@@ -33,7 +33,7 @@
 namespace
 {
     constexpr const char * sizeKey = "window/optionsSize";
-    constexpr int speedStep = 5; // in percent, the slider counts these
+    constexpr int percentStep = 5; // the sliders count these
 
     // A form that keeps its rows at the top.
     QFormLayout * createForm( QWidget * page )
@@ -54,6 +54,25 @@ namespace
         }
         return row;
     }
+
+    // The slider shows its value next to it.
+    void addPercentRow( QFormLayout * form, const QString & text, QSlider * slider, const int minimum, const int maximum )
+    {
+        slider->setRange( minimum / percentStep, maximum / percentStep );
+        slider->setPageStep( 25 / percentStep );
+        slider->setTickInterval( 25 / percentStep );
+        slider->setTickPosition( QSlider::TicksBelow );
+        auto * value = new QLabel;
+        const auto show = [value]( const int steps ) { value->setText( QString( "%1%" ).arg( steps * percentStep ) ); };
+        QObject::connect( slider, &QSlider::valueChanged, value, show );
+        show( slider->value() );
+        // Room for the longest text, so that the slider does not move while it is dragged.
+        value->setMinimumWidth( value->fontMetrics().horizontalAdvance( "200%" ) );
+        value->setAlignment( Qt::AlignRight | Qt::AlignVCenter );
+        auto * label = new QLabel( text );
+        label->setBuddy( slider );
+        form->addRow( label, inOneRow( { slider, value } ) );
+    }
 }
 
 OptionsDialog::OptionsDialog( const Options & options, QWidget * parent )
@@ -67,11 +86,12 @@ OptionsDialog::OptionsDialog( const Options & options, QWidget * parent )
     , _fheroes2Folder( new QLineEdit )
     , _sprites( new QComboBox )
     , _speed( new QSlider( Qt::Horizontal ) )
-    , _speedText( new QLabel )
     , _repeat( new QCheckBox( tr( "&Repeat attacks and other single actions" ) ) )
     , _pause( new QDoubleSpinBox )
     , _playSelected( new QCheckBox( tr( "&Play sounds, music and videos when selected" ) ) )
     , _playNext( new QCheckBox( tr( "Play &music as a playlist" ) ) )
+    , _soundVolume( new QSlider( Qt::Horizontal ) )
+    , _musicVolume( new QSlider( Qt::Horizontal ) )
     , _soundFontAutomatic( new QRadioButton( tr( "&Automatic" ) ) )
     , _soundFontChosen( new QRadioButton( tr( "O&ther" ) ) )
     , _soundFontFound( new ElidedLabel )
@@ -167,17 +187,7 @@ QWidget * OptionsDialog::createUnitsPage()
     form->addRow( tr( "&Sprites" ), _sprites );
 
     _speed->setObjectName( "speed" );
-    _speed->setRange( Options::minimumSpeed / speedStep, Options::maximumSpeed / speedStep );
-    _speed->setPageStep( 25 / speedStep );
-    _speed->setTickInterval( 25 / speedStep );
-    _speed->setTickPosition( QSlider::TicksBelow );
-    // Room for the longest text, so that the slider does not move while it is dragged.
-    _speedText->setMinimumWidth( _speedText->fontMetrics().horizontalAdvance( "200%" ) );
-    _speedText->setAlignment( Qt::AlignRight | Qt::AlignVCenter );
-    connect( _speed, &QSlider::valueChanged, this, &OptionsDialog::updateControls );
-    auto * speedLabel = new QLabel( tr( "Animation s&peed" ) );
-    speedLabel->setBuddy( _speed );
-    form->addRow( speedLabel, inOneRow( { _speed, _speedText } ) );
+    addPercentRow( form, tr( "Animation s&peed" ), _speed, Options::minimumSpeed, Options::maximumSpeed );
 
     _repeat->setObjectName( "repeat" );
     connect( _repeat, &QCheckBox::toggled, this, &OptionsDialog::updateControls );
@@ -207,6 +217,12 @@ QWidget * OptionsDialog::createSoundPage()
     hint->setWordWrap( true );
     form->addRow( hint );
 
+    _soundVolume->setObjectName( "soundVolume" );
+    _soundVolume->setToolTip( tr( "Of the sounds of units and videos too" ) );
+    addPercentRow( form, tr( "&Sound volume" ), _soundVolume, 0, 100 );
+    _musicVolume->setObjectName( "musicVolume" );
+    addPercentRow( form, tr( "Mus&ic volume" ), _musicVolume, 0, 100 );
+
     _soundFontAutomatic->setObjectName( "soundFontAutomatic" );
     _soundFontChosen->setObjectName( "soundFontChosen" );
     _soundFontFound->setObjectName( "soundFontFound" );
@@ -224,7 +240,7 @@ QWidget * OptionsDialog::createSoundPage()
     form->addRow( tr( "SoundFont for MIDI" ), automatic );
     form->addRow( QString{}, inOneRow( { _soundFontChosen, _soundFont, choose } ) );
 
-    auto * fontHint = new QLabel( tr( "It has the instruments that MIDI music is played with. The one of fheroes2 is made for this game." ) );
+    auto * fontHint = new QLabel( tr( "It has the instruments that MIDI music is played with. The one of fheroes2 is made for this game. Without it, those of the system are used." ) );
     fontHint->setWordWrap( true );
     form->addRow( QString{}, fontHint );
     return page;
@@ -259,11 +275,13 @@ void OptionsDialog::setOptions( const Options & options )
     _fheroes2Dir = options.fheroes2Folder;
     ( _fheroes2Dir.isEmpty() ? _fheroes2Automatic : _fheroes2Chosen )->setChecked( true );
     _sprites->setCurrentIndex( _sprites->findData( static_cast<int>( options.sprites ) ) );
-    _speed->setValue( options.animationSpeed / speedStep );
+    _speed->setValue( options.animationSpeed / percentStep );
     _repeat->setChecked( options.repeatsAnimations );
     _pause->setValue( options.pauseMs / 1000.0 );
     _playSelected->setChecked( options.playsSelected );
     _playNext->setChecked( options.playsNextMusic );
+    _soundVolume->setValue( options.soundVolume / percentStep );
+    _musicVolume->setValue( options.musicVolume / percentStep );
     _soundFontFile = options.soundFont;
     ( _soundFontFile.isEmpty() ? _soundFontAutomatic : _soundFontChosen )->setChecked( true );
     _color = options.background.isValid() ? options.background : QColor( Qt::gray );
@@ -279,11 +297,13 @@ Options OptionsDialog::options() const
     options.gameFolder = _gameDir;
     options.fheroes2Folder = _fheroes2Chosen->isChecked() ? _fheroes2Dir : QString{};
     options.sprites = static_cast<Options::Sprites>( _sprites->currentData().toInt() );
-    options.animationSpeed = _speed->value() * speedStep;
+    options.animationSpeed = _speed->value() * percentStep;
     options.repeatsAnimations = _repeat->isChecked();
     options.pauseMs = qRound( _pause->value() * 1000 );
     options.playsSelected = _playSelected->isChecked();
     options.playsNextMusic = _playNext->isChecked();
+    options.soundVolume = _soundVolume->value() * percentStep;
+    options.musicVolume = _musicVolume->value() * percentStep;
     options.soundFont = _soundFontChosen->isChecked() ? _soundFontFile : QString{};
     options.background = _background->currentIndex() == 0 ? QColor{} : _color;
     options.fitsPictures = _fit->isChecked();
@@ -397,19 +417,13 @@ void OptionsDialog::updateFolders()
     _fheroes2Found->setToolTip( _fheroes2Found->text() );
 
     _soundFont->setText( QDir::toNativeSeparators( _soundFontFile ) );
-#if defined( Q_OS_WIN )
-    const QString standard = tr( "(not found, Windows plays the music)" );
-#else
-    const QString standard = tr( "(not found, uses the one of the system)" );
-#endif
     const std::filesystem::path soundFont = findSoundFont( _gameDir, _fheroes2Chosen->isChecked() ? _fheroes2Dir : QString{} );
-    _soundFontFound->setText( soundFont.empty() ? standard : toText( soundFont ) );
+    _soundFontFound->setText( soundFont.empty() ? tr( "(not found)" ) : toText( soundFont ) );
     _soundFontFound->setToolTip( _soundFontFound->text() );
 }
 
 void OptionsDialog::updateControls()
 {
-    _speedText->setText( QString( "%1%" ).arg( _speed->value() * speedStep ) );
     _pause->setEnabled( _repeat->isChecked() );
 
     QPixmap sample( _colorButton->iconSize() );

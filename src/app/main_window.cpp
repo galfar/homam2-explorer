@@ -476,7 +476,9 @@ void MainWindow::applySoundOptions()
 {
     for ( const MediaBrowser * browser : { _sounds, _music, _videos } ) {
         browser->view()->setAutoPlay( _options.playsSelected );
+        browser->view()->setVolume( _options.soundVolume, _options.musicVolume );
     }
+    _units->view()->setVolume( _options.soundVolume );
     _music->setPlaylist( _options.playsNextMusic );
 
     std::filesystem::path soundFont = toPath( _options.soundFont );

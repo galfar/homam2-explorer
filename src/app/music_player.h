@@ -1,12 +1,12 @@
 #pragma once
 
 #include <filesystem>
-#include <string>
+#include <optional>
 
 #include "h2core/media.h"
+#include "midi_player.h"
 
-// Plays one piece of music at a time with SDL_mixer. MIDI needs a SoundFont. Without one, Windows plays it, and SDL_mixer
-// looks for the one of the system elsewhere.
+// Plays one piece of music at a time: recordings with SDL_mixer, MIDI with FluidSynth.
 class MusicPlayer
 {
 public:
@@ -19,19 +19,24 @@ public:
     // Stops the previous music.
     void setMusic( h2::Music music );
 
-    // For MIDI, empty for the default. Stops MIDI that is playing, if this changes something.
-    void setSoundFont( const std::filesystem::path & file );
-
     bool isMidi() const;
 
-    // Throws std::runtime_error if that fails. MIDI can only start at the beginning, or where it was paused.
+    // The instruments for MIDI. Stops MIDI that is playing, if this changes something.
+    void setSoundFont( const std::filesystem::path & file );
+
+    // In percent, also for what plays now.
+    void setVolume( int percent );
+
+    // Throws std::runtime_error if that fails.
     void play( double startSeconds );
-    void pause();
+
+    // 'seconds' is where the listener is now. Playing from there goes on without a gap.
+    void pause( double seconds );
 
     // False once the end is reached.
     bool isPlaying() const;
 
-    // In seconds, once the music has started. 0 if unknown.
+    // In seconds, once a recording has started. 0 if unknown.
     double length() const;
 
     // Stops and frees the audio device. Some systems let only one player at a time have it.
@@ -41,7 +46,9 @@ private:
     void open();
 
     h2::Music _data; // read while the music plays
-    std::string _soundFont; // path in UTF-8
-    void * _music = nullptr; // a Mix_Music, which each version of SDL_mixer declares differently
-    bool _isDeviceOpen = false;
+    MidiPlayer _midi;
+    int _volume = 100;
+    std::optional<double> _pausedAt;
+    void * _recording = nullptr; // a Mix_Music, which each version of SDL_mixer declares differently
+    bool _isDeviceOpen = false; // for recordings
 };

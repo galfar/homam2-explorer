@@ -121,15 +121,26 @@ void MediaView::setSoundFont( const std::filesystem::path & file )
         return;
     }
     _soundFont = file;
-    const bool wasPlaying = _playing;
-    if ( _isMusic && _musicPlayer.isMidi() ) {
+    const bool goesOn = _playing && _isMusic && _musicPlayer.isMidi();
+    if ( goesOn ) {
         stop();
-        _start = 0;
-        showPosition();
     }
     _musicPlayer.setSoundFont( file );
-    if ( wasPlaying ) {
-        setPlaying( true ); // does nothing if it still plays
+    if ( goesOn ) {
+        startAt( _start );
+    }
+}
+
+void MediaView::setVolume( const int sound, const int music )
+{
+    _musicPlayer.setVolume( music );
+    if ( sound == _soundVolume ) {
+        return;
+    }
+    _soundVolume = sound;
+    _soundPlayer.setVolume( sound );
+    if ( _playing && !_isMusic ) {
+        startAt( position() );
     }
 }
 
@@ -168,7 +179,7 @@ void MediaView::load( const h2::MediaFile & file )
         h2::Music music = h2::loadMusic( file );
         _isMusic = true;
         _length = music.seconds;
-        _canSeek = music.extension != ".mid" && _length > 0;
+        _canSeek = _length > 0;
         _image->setImage( drawNote( 256 ) );
         details.push_back( { "Format", music.extension == ".mid" ? std::string( "XMI, played as MIDI" ) : QString::fromStdString( music.extension ).mid( 1 ).toUpper().toStdString() } );
         _musicPlayer.setMusic( std::move( music ) );
@@ -266,7 +277,7 @@ void MediaView::stop()
     _playing = false;
     _timer.stop();
     _soundPlayer.stop();
-    _musicPlayer.pause();
+    _musicPlayer.pause( _start );
     _playButton->setIcon( style()->standardIcon( QStyle::SP_MediaPlay ) );
 }
 
@@ -332,6 +343,6 @@ void MediaView::hideEvent( QHideEvent * event )
     _soundPlayer.close();
     _musicPlayer.close();
     if ( _isMusic && !_canSeek ) {
-        _start = 0; // this music can only continue as long as the player is open
+        _start = 0; // it can only go on as long as the player is open
     }
 }

@@ -40,6 +40,7 @@
 #include <QPushButton>
 #include <QRadioButton>
 #include <QRegularExpression>
+#include <QScreen>
 #include <QScrollBar>
 #include <QSettings>
 #include <QSlider>
@@ -76,6 +77,7 @@
 #include "timing.h"
 #include "unit_browser.h"
 #include "unit_view.h"
+#include "volume.h"
 #include "zoom_slider.h"
 
 namespace
@@ -863,6 +865,8 @@ namespace
         options.pauseMs = 1300;
         options.playsSelected = false;
         options.playsNextMusic = true;
+        options.soundVolume = 35;
+        options.musicVolume = 0;
         options.soundFont = "C:/s.sf2";
         options.background = QColor( 10, 20, 30 );
         options.fitsPictures = true;
@@ -870,15 +874,19 @@ namespace
         const Options loaded = Options::load();
         CHECK( loaded.fheroes2Folder == options.fheroes2Folder && loaded.sprites == options.sprites && loaded.animationSpeed == 50 && !loaded.repeatsAnimations );
         CHECK( !loaded.playsSelected && loaded.playsNextMusic && loaded.soundFont == options.soundFont );
+        CHECK( loaded.soundVolume == 35 && loaded.musicVolume == 0 );
         CHECK( loaded.pauseMs == 1300 && loaded.background == options.background && loaded.fitsPictures );
 
         // Damaged settings.
         QSettings().setValue( "units/animationSpeed", 100000 );
         QSettings().setValue( "units/pauseMs", "x" );
+        QSettings().setValue( "sound/soundVolume", -5 );
+        QSettings().setValue( "sound/musicVolume", "x" );
         QSettings().setValue( "units/sprites", "x" );
         QSettings().setValue( "display/background", "#x" );
         const Options repaired = Options::load();
         CHECK( repaired.animationSpeed == Options::maximumSpeed && repaired.pauseMs == Options{}.pauseMs );
+        CHECK( repaired.soundVolume == 0 && repaired.musicVolume == 100 );
         CHECK( repaired.sprites == Options::Sprites::Automatic && !repaired.background.isValid() );
         QSettings().clear();
     }
@@ -906,6 +914,11 @@ namespace
 
         // The size is remembered, also after canceling, but the dialog always opens in the middle of the window.
         const auto isCentered = [&window]( const OptionsDialog & dialog ) {
+            // Without a display, the screen can be smaller than the window. Then the dialog only has to stay on it.
+            const QRect screen = window.screen()->availableGeometry();
+            if ( !screen.contains( window.frameGeometry() ) ) {
+                return screen.contains( dialog.frameGeometry() );
+            }
             const QPoint distance = dialog.frameGeometry().center() - window.frameGeometry().center();
             return distance.manhattanLength() < 60; // the frame is not known exactly
         };
@@ -914,11 +927,11 @@ namespace
             [&]( OptionsDialog & dialog ) {
                 CHECK( isCentered( dialog ) );
                 dialog.move( window.pos() );
-                dialog.resize( 600, 400 );
+                dialog.resize( 660, 420 );
             },
             QDialogButtonBox::Cancel );
         editOptions( window, [&]( OptionsDialog & dialog ) {
-            CHECK( dialog.size() == QSize( 600, 400 ) && isCentered( dialog ) );
+            CHECK( dialog.size() == QSize( 660, 420 ) && isCentered( dialog ) );
             // Paths that are too long lose their middle.
             dialog.findChild<QListWidget *>()->setCurrentRow( 2 );
             QApplication::processEvents();
@@ -927,7 +940,7 @@ namespace
             CHECK( found->text().endsWith( "fheroes2.sf3" ) );
             found->setText( "C:/" + QString( 300, 'x' ) + "/fheroes2.sf3" );
             CHECK( found->shownText().startsWith( "C:/" ) && found->shownText().endsWith( "fheroes2.sf3" ) && found->shownText().size() < 200 );
-            CHECK( dialog.size() == QSize( 600, 400 ) );
+            CHECK( dialog.size() == QSize( 660, 420 ) );
             found->setText( "C:/short" );
             CHECK( found->shownText() == "C:/short" );
             dialog.resize( 780, 380 );
@@ -1253,7 +1266,6 @@ namespace
         CHECK( music->isPlaying() );
     }
 
-    // With a SoundFont, SDL_mixer plays MIDI itself, so the dummy driver of the tests keeps it silent.
     void testSoundFont( MainWindow & window )
     {
         const QString standard = QDir::cleanPath( QString( FHEROES2_DIR ) + "/files/soundfonts/fheroes2.sf3" );
@@ -1274,7 +1286,24 @@ namespace
         music->setPlaying( true );
         CHECK( music->isPlaying() && music->position() >= paused );
 
-        // Another one is used at once, from the start.
+        // Seeks while it plays and while it does not, and ends soon after the last note.
+        CHECK( music->length() > 30 && music->findChild<QSlider *>()->isEnabled() );
+        music->seek( 20 );
+        wait( 200 );
+        CHECK( music->isPlaying() && music->position() > 20.1 && music->position() < 21 );
+        music->setPlaying( false );
+        music->seek( music->length() - 0.3 );
+        music->setPlaying( true );
+        QElapsedTimer time;
+        time.start();
+        while ( music->isPlaying() && time.elapsed() < 5000 ) {
+            wait( 20 );
+        }
+        CHECK( time.elapsed() > 1000 && time.elapsed() < 2500 && music->position() == 0 );
+        music->setPlaying( true );
+        music->seek( 10 );
+
+        // Another one is used at once, and the music goes on where it was.
         const QTemporaryDir dir( "test_app_soundfont_XXXXXX" );
         const QString other = QFileInfo( dir.path() ).absoluteFilePath() + QString::fromUtf8( "/P\xc5\x99\xc3\xadklad.sf3" );
         CHECK( QFile::copy( standard, other ) );
@@ -1287,7 +1316,7 @@ namespace
             CHECK( dialog.findChild<QRadioButton *>( "soundFontChosen" )->isChecked() );
         } );
         CHECK( Options::load().soundFont == other );
-        CHECK( music->isPlaying() && music->position() < paused );
+        CHECK( music->isPlaying() && music->position() > 10 && music->position() < 15 );
         wait( 200 );
         CHECK( music->isPlaying() );
 
@@ -1299,6 +1328,25 @@ namespace
         editOptions( window, []( const OptionsDialog & dialog ) { dialog.findChild<QRadioButton *>( "soundFontAutomatic" )->setChecked( true ); } );
         CHECK( Options::load().soundFont.isEmpty() && music->isPlaying() );
         music->setPlaying( false );
+    }
+
+    // A changed volume does not start sounds again.
+    void testVolume( MainWindow & window )
+    {
+        CHECK( volumeFactor( 0 ) == 0 && volumeFactor( 100 ) == 1 && volumeFactor( 50 ) > 0.2 && volumeFactor( 50 ) < 0.3 );
+        const auto setVolumes = [&window]( const int sound, const int music ) {
+            editOptions( window, [=]( const OptionsDialog & dialog ) {
+                dialog.findChild<QSlider *>( "soundVolume" )->setValue( sound / 5 );
+                dialog.findChild<QSlider *>( "musicVolume" )->setValue( music / 5 );
+            } );
+        };
+        MediaView * view = window.sounds()->view();
+        view->setPlaying( true );
+        const double before = view->position();
+        setVolumes( 40, 65 );
+        CHECK( Options::load().soundVolume == 40 && Options::load().musicVolume == 65 );
+        CHECK( view->position() >= before );
+        setVolumes( 100, 100 );
     }
 
     void testMedia( MainWindow & window )
@@ -1316,6 +1364,7 @@ namespace
         CHECK( sound->position() > 0.2 && sound->position() < sound->length() );
         exportTo( window.sounds(), path );
         CHECK( QFile::exists( path + "/sound-phoeattk.wav" ) );
+        testVolume( window );
 
         // Changing the tab ends the noise.
         tabs->setCurrentWidget( window.music() );

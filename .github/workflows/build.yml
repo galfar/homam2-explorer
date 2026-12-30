@@ -39,7 +39,7 @@ jobs:
         run: |
           apt-get update
           apt-get install -y build-essential ca-certificates curl git ninja-build pkg-config python3-pip \
-            libsdl2-dev libsdl2-mixer-dev zlib1g-dev qt6-base-dev libqt6sql6-sqlite \
+            libsdl2-dev libsdl2-mixer-dev libfluidsynth-dev zlib1g-dev qt6-base-dev libqt6sql6-sqlite \
             file libxcb-cursor0 timgm6mb-soundfont
           pip3 install "cmake==3.31.*" "aqtinstall==3.3.*"
 
@@ -49,7 +49,7 @@ jobs:
 
       - name: Install dependencies (macOS)
         if: runner.os == 'macOS'
-        run: brew install ninja sdl2 sdl2_mixer qtbase
+        run: brew install ninja sdl2 sdl2_mixer fluid-synth qtbase
 
       - name: Install Qt (Windows)
         if: runner.os == 'Windows'
@@ -119,7 +119,7 @@ jobs:
           cd "${package%.zip}"
           ./h2x unit phoenix
           ls licenses/{README,LGPL-3.0,fheroes2,fheroes2-artwork,libsmacker}.txt
-          [ "$RUNNER_OS" != Windows ] || ls licenses/{sdl2,sdl2-mixer}.txt licenses/qt{base,svg}-*.spdx
+          [ "$RUNNER_OS" != Windows ] || ls licenses/{sdl2,sdl2-mixer,fluidsynth}.txt licenses/qt{base,svg}-*.spdx
 
       # The same programs as in the ZIP, but with a newer Qt than Ubuntu 22.04 has.
       - name: Make the AppImage (Linux)

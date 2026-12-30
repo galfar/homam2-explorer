@@ -14,6 +14,7 @@
 #include "h2core/agg_archive.h"
 #include "h2core/game_data.h"
 #include "h2core/image.h"
+#include "h2core/media.h"
 #include "h2core/unit.h"
 #include "h2core/sequence.h"
 #include "h2export/image_export.h"
@@ -170,6 +171,19 @@ namespace
         CHECK( h2::toWav( stereo )[22] == 2 && h2::toWav( stereo )[34] == 16 );
     }
 
+    // One second has 192 ticks at first, and 96 after the first 96 of them.
+    void testMidiTicks()
+    {
+        std::vector<uint8_t> midi{ 'M', 'T', 'h', 'd', 0, 0, 0, 6, 0, 0, 0, 1, 0, 96, 'M', 'T', 'r', 'k', 0, 0, 0, 18, 0, 0xFF, 0x51, 3, 0x07, 0xA1, 0x20, 96, 0xFF, 0x51, 3,
+                                   0x0F, 0x42, 0x40, 96, 0xFF, 0x2F, 0 };
+        CHECK( h2::midiTicks( midi, -1 ) == 0 && h2::midiTicks( midi, 0 ) == 0 );
+        CHECK( h2::midiTicks( midi, 0.25 ) == 48 && h2::midiTicks( midi, 0.5 ) == 96 );
+        CHECK( h2::midiTicks( midi, 1 ) == 144 && h2::midiTicks( midi, 1.5 ) == 192 && h2::midiTicks( midi, 9 ) == 192 );
+        midi.resize( 32 );
+        CHECK( h2::midiTicks( midi, 1 ) == 96 );
+        CHECK( h2::midiTicks( {}, 1 ) == 0 );
+    }
+
     // What is not a video must give an error, not a crash.
     void testBadVideos()
     {
@@ -191,6 +205,7 @@ int main()
     testImages( dir );
     testSequences();
     testWav( dir );
+    testMidiTicks();
     testBadVideos();
 
     // A folder without game data, and one that does not exist.

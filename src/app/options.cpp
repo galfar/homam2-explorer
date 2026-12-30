@@ -7,6 +7,7 @@
 #include <QSettings>
 
 #include "h2core/fheroes2_folder.h"
+#include "midi_player.h"
 
 namespace
 {
@@ -18,6 +19,8 @@ namespace
     constexpr const char * pauseKey = "units/pauseMs";
     constexpr const char * playSelectedKey = "sound/playSelected";
     constexpr const char * playNextKey = "sound/playNextMusic";
+    constexpr const char * soundVolumeKey = "sound/soundVolume";
+    constexpr const char * musicVolumeKey = "sound/musicVolume";
     constexpr const char * soundFontKey = "sound/soundFont";
     constexpr const char * backgroundKey = "display/background";
     constexpr const char * fitKey = "display/fitPictures";
@@ -59,6 +62,8 @@ Options Options::load()
 
     options.playsSelected = settings.value( playSelectedKey, options.playsSelected ).toBool();
     options.playsNextMusic = settings.value( playNextKey, options.playsNextMusic ).toBool();
+    options.soundVolume = readNumber( settings, soundVolumeKey, 0, options.soundVolume, 100 );
+    options.musicVolume = readNumber( settings, musicVolumeKey, 0, options.musicVolume, 100 );
     options.soundFont = settings.value( soundFontKey ).toString();
 
     // Only the form that save() writes, every other text means the checkerboard.
@@ -79,6 +84,8 @@ void Options::save() const
     settings.setValue( pauseKey, pauseMs );
     settings.setValue( playSelectedKey, playsSelected );
     settings.setValue( playNextKey, playsNextMusic );
+    settings.setValue( soundVolumeKey, soundVolume );
+    settings.setValue( musicVolumeKey, musicVolume );
     settings.setValue( soundFontKey, soundFont );
     settings.setValue( backgroundKey, background.isValid() ? background.name() : QString( checkerboard ) );
     settings.setValue( fitKey, fitsPictures );
@@ -108,5 +115,6 @@ std::filesystem::path findFheroes2( const QString & gameFolder, const QString & 
 
 std::filesystem::path findSoundFont( const QString & gameFolder, const QString & chosenFheroes2 )
 {
-    return h2::findSoundFont( foldersOf( gameFolder, chosenFheroes2 ) );
+    const std::filesystem::path soundFont = h2::findSoundFont( foldersOf( gameFolder, chosenFheroes2 ) );
+    return soundFont.empty() ? MidiPlayer::systemSoundFont() : soundFont;
 }

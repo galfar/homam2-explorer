@@ -19,6 +19,12 @@ public:
 
     void stop();
 
+    // In percent, for the next sound.
+    void setVolume( int percent )
+    {
+        _volume = percent;
+    }
+
     // Also frees the audio device. Some systems let only one player at a time have it.
     void close();
 
@@ -26,5 +32,5 @@ private:
     uint32_t _device = 0;
     uint32_t _sampleRate = 0;
     int _channels = 0;
-    int _bitsPerSample = 0;
+    int _volume = 100;
 };

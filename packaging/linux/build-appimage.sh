@@ -68,10 +68,8 @@ install -D -m 644 -t "$appdir/usr/share/doc/timgm6mb-soundfont" /usr/share/doc/t
 
 mkdir -p "$appdir/apprun-hooks"
 cat > "$appdir/apprun-hooks/homam2-explorer.sh" <<HOOK
-# Read by AppRun before it starts the program. A sound font chosen by the user wins. SDL_mixer also needs to be told
-# to prefer SDL_SOUNDFONTS to its own default.
+# Read by AppRun before it starts the program. A sound font chosen by the user wins.
 export SDL_SOUNDFONTS="\${SDL_SOUNDFONTS:-\$this_dir/usr/share/sounds/sf2/$sound_font}"
-export SDL_FORCE_SOUNDFONTS=1
 # "homam2-explorer-<version>-linux-x64.AppImage h2x ..." starts the command line program.
 if [ "\${1:-}" = h2x ]; then
   shift

@@ -27,7 +27,7 @@ Qt, https://www.qt.io
   Source code: https://download.qt.io/official_releases/qt/
   Qt is in separate library files. You may replace them with your own version of the same libraries.
 
-SDL, SDL_mixer and the libraries they use
+SDL, SDL_mixer, FluidSynth and the libraries they use
   Windows: see the other files in this folder.
   AppImage: see usr/share/doc in it. To unpack it, start it with --appimage-extract
 

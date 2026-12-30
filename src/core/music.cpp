@@ -40,20 +40,21 @@ namespace
         return value;
     }
 
-    // Follows the events of a file with a single track, which is what the converter makes.
-    double midiSeconds( const Bytes & midi )
+    // Follows the events of a file with a single track, which is what the converter makes. Calls 'wait' with the ticks before
+    // each event and how many seconds one of them takes. That can change on the way.
+    template <typename Wait>
+    void followMidi( const Bytes & midi, const Wait & wait )
     {
         constexpr size_t trackStart = 22; // after both headers
         const uint32_t ticksPerQuarter = readBE( midi, 12, 2 );
         if ( ticksPerQuarter == 0 || !hasText( midi, 14, "MTrk" ) ) {
-            return 0;
+            return;
         }
 
-        double seconds = 0;
         double microsecondsPerQuarter = 500000;
         uint8_t status = 0;
         for ( size_t position = trackStart; position < midi.size(); ) {
-            seconds += readVariableLength( midi, position ) * microsecondsPerQuarter / ticksPerQuarter / 1000000;
+            wait( readVariableLength( midi, position ), microsecondsPerQuarter / ticksPerQuarter / 1000000 );
             // An event of the same type as the previous one can leave out the type.
             if ( midi.at( position ) >= 0x80 ) {
                 status = midi[position++];
@@ -77,6 +78,12 @@ namespace
                 position += ( status & 0xE0 ) == 0xC0 ? 1 : 2;
             }
         }
+    }
+
+    double midiSeconds( const Bytes & midi )
+    {
+        double seconds = 0;
+        followMidi( midi, [&seconds]( const uint32_t ticks, const double secondsPerTick ) { seconds += ticks * secondsPerTick; } );
         return seconds;
     }
 
@@ -135,5 +142,24 @@ namespace h2
             // The file ends too early. A player may still be able to use it.
         }
         return music;
+    }
+
+    int midiTicks( const std::vector<uint8_t> & midi, const double seconds )
+    {
+        double left = std::max( seconds, 0.0 );
+        double position = 0;
+        try {
+            followMidi( midi, [&]( const uint32_t ticks, const double secondsPerTick ) {
+                const double passed = std::min( ticks * secondsPerTick, left );
+                if ( passed > 0 ) {
+                    position += passed / secondsPerTick;
+                    left -= passed;
+                }
+            } );
+        }
+        catch ( const std::out_of_range & ) {
+            // The end is missing.
+        }
+        return static_cast<int>( position + 0.5 );
     }
 }

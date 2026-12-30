@@ -110,6 +110,11 @@ int main()
         for ( const h2::MediaFile * file : tracks ) {
             const h2::Music track = h2::loadMusic( *file );
             CHECK( track.extension == ".mp3" || ( track.seconds > 1 && track.seconds < 1000 ) );
+            if ( track.extension == ".mid" ) {
+                const int end = h2::midiTicks( track.bytes, track.seconds );
+                const int middle = h2::midiTicks( track.bytes, track.seconds / 2 );
+                CHECK( middle > 0 && middle < end && h2::midiTicks( track.bytes, 5000 ) == end );
+            }
         }
 
         const std::vector<h2::MediaGroup> videos = h2::videoCatalog( data );

@@ -26,7 +26,7 @@ Unpack a ZIP file anywhere and start `h2explorer`.
   command line program: `./homam2-explorer-*.AppImage h2x unit phoenix`.
   If AppImageLauncher opens and says "Not an AppImage", start the file from a terminal instead.
 - **Linux, ZIP**: smaller, for the same systems. Qt and SDL come from the package manager:
-  `sudo apt install libqt6widgets6 qt6-qpa-plugins libqt6sql6-sqlite libsdl2-2.0-0 libsdl2-mixer-2.0-0`
+  `sudo apt install libqt6widgets6 qt6-qpa-plugins libqt6sql6-sqlite libsdl2-2.0-0 libsdl2-mixer-2.0-0 libfluidsynth3`
 
 Every push is built too. Those packages are artifacts of the runs on the
 [Actions page](https://github.com/galfar/homam2-explorer/actions/workflows/build.yml), which needs a GitHub account.
@@ -43,7 +43,7 @@ git submodule update --init
 ```
 
 **Windows**, with Visual Studio 2026 Community and its C++ workload (includes CMake and vcpkg).
-Run in a Developer PowerShell. The first configuration also builds SDL2.
+Run in a Developer PowerShell. The first configuration also builds SDL2 and FluidSynth.
 
 ```
 cmake --preset windows
@@ -61,8 +61,8 @@ cmake --preset windows -DCMAKE_PREFIX_PATH=C:/Qt/6.12.1/msvc2022_64
 your vcpkg may be older than the `builtin-baseline` in `vcpkg.json`: update it (`git pull`, or `scoop update vcpkg`), delete
 the build folder and configure again.
 
-**Linux and macOS**, with CMake 3.25+, Ninja, SDL2, SDL2_mixer and zlib from the package manager.
-On Ubuntu: `sudo apt install ninja-build libsdl2-dev libsdl2-mixer-dev zlib1g-dev qt6-base-dev libqt6sql6-sqlite`.
+**Linux and macOS**, with CMake 3.25+, Ninja, SDL2, SDL2_mixer, FluidSynth and zlib from the package manager.
+On Ubuntu: `sudo apt install ninja-build libsdl2-dev libsdl2-mixer-dev libfluidsynth-dev zlib1g-dev qt6-base-dev libqt6sql6-sqlite`.
 
 ```
 cmake --preset unix
@@ -110,9 +110,10 @@ the map editor, so random towns, heroes and monsters are not replaced by real on
 
 The Sounds, Music and Videos tabs play what you select, unless you turn that off in the options. There you can also let music
 play as a playlist: when a track ends, the next one in its group starts. Music comes from the `MUSIC` folder, where the GOG
-release has recordings of the CD, and as MIDI from the game archives. MIDI can only play from the beginning. It needs a
-SoundFont, a file with the sounds of the instruments. The one of fheroes2 is used if it is installed, and you can choose
-another one in the options. Without any, Windows plays MIDI itself, and other systems use the SoundFont that SDL_mixer finds.
+release has recordings of the CD, and as MIDI from the game archives. MIDI needs a SoundFont, a file with the
+sounds of the instruments. The one of fheroes2 is used if it is installed, and you can choose another one in the options.
+Without any, the instruments of Windows or the default SoundFont of the system are used. The options also have the volume of
+sounds and music.
 Videos come from the `DATA` and `ANIM` folders and from `homm2.gog`, the CD image of the GOG release. "Small versions" are
 what the game showed on slow computers.
 

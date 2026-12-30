@@ -29,6 +29,8 @@ struct Options
 
     bool playsSelected = true; // sounds, music and videos
     bool playsNextMusic = false; // when a piece of music ends
+    int soundVolume = 100; // in percent, also of videos
+    int musicVolume = 100;
     QString soundFont; // for MIDI, empty: found automatically
 
     QColor background; // behind single pictures, a checkerboard if invalid
@@ -49,5 +51,5 @@ QString toText( const std::filesystem::path & dir );
 // automatically. Empty if there is none.
 std::filesystem::path findFheroes2( const QString & gameFolder, const QString & chosen );
 
-// The SoundFont in the same folders. Empty if there is none.
+// The SoundFont in the same folders, otherwise the instruments of the system. Empty if there are none.
 std::filesystem::path findSoundFont( const QString & gameFolder, const QString & chosenFheroes2 );

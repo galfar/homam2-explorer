@@ -9,7 +9,7 @@
     { "name": "fluidsynth", "features": ["sndfile"] },
     { "name": "libsndfile", "default-features": false, "features": ["external-libs"] },
     "sdl2",
-    { "name": "sdl2-mixer", "features": ["fluidsynth"] },
+    "sdl2-mixer",
     "zlib"
   ]
 }

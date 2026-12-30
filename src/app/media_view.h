@@ -1,8 +1,10 @@
 #pragma once
 
-#include <filesystem>
+// Not <filesystem> first: moc of Qt 6.2 fails if a header starts with it.
 #include <memory>
 #include <optional>
+
+#include <filesystem>
 
 #include <QElapsedTimer>
 #include <QTimer>
@@ -34,8 +36,11 @@ public:
         _autoPlay = autoPlay;
     }
 
-    // For MIDI, empty for the default. MIDI that is playing starts again with it.
+    // The instruments for MIDI. MIDI that is playing goes on with it.
     void setSoundFont( const std::filesystem::path & file );
+
+    // In percent, also for what plays now. The sound of a video counts as sound.
+    void setVolume( int sound, int music );
 
     // Starts to play if the user wants that. Shows errors instead of throwing them.
     void open( const h2::MediaFile & file );
@@ -81,6 +86,7 @@ private:
     std::unique_ptr<h2::Video> _video;
     bool _isMusic = false;
     std::filesystem::path _soundFont;
+    int _soundVolume = 100;
     bool _canSeek = false;
     int _shownFrame = -1;
 
