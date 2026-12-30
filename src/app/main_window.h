@@ -13,6 +13,7 @@ class MapBrowser;
 class MediaBrowser;
 class QAction;
 class QLabel;
+class QMenu;
 class QProgressBar;
 class QStackedWidget;
 class QTabWidget;
@@ -87,6 +88,10 @@ public:
 
 private:
     void chooseGameFolder();
+    void openAndRemember( const QString & dir );
+    void fillFheroes2Menu();
+    void chooseFheroes2Folder();
+    void setFheroes2Folder( const QString & dir );
     void beginProgress( const QString & dir );
     void endProgress();
     void showProgress( const QString & step, int percent );
@@ -111,5 +116,6 @@ private:
     ImageBrowser * _tiles;
     QAction * _open;
     QAction * _export;
+    QMenu * _fheroes2Menu;
     QElapsedTimer _tabTimer; // valid between a click on a tab and the change
 };

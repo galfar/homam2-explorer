@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "h2core/asset.h"
+#include "h2core/fheroes2_folder.h"
 #include "h2core/game_data.h"
 #include "h2core/map.h"
 #include "h2core/media.h"
@@ -48,6 +49,7 @@ With --fheroes2, 'unit' and 'export' use a unit's sprites and animations as corr
 
 The --data folder is the game folder, the one that contains DATA.
 The HOMM2_DIR environment variable is used if --data is not given.
+The maps of an installed fheroes2 are included. If it is not found, use --fheroes2-dir DIR.
 )";
 
     struct UsageError : std::runtime_error
@@ -160,7 +162,15 @@ The HOMM2_DIR environment variable is used if --data is not given.
         return h2::GameData( gameDir );
     }
 
-    void exportItem( const std::string & name, const std::string & gameDir, const std::string & outDir, const h2::Variant variant )
+    std::vector<h2::MapGroup> openMapCatalog( const h2::GameData & data, const std::string & fheroes2Dir )
+    {
+        if ( !fheroes2Dir.empty() && !h2::isFheroes2Dir( fheroes2Dir ) ) {
+            throw std::runtime_error( fheroes2Dir + " has no files of fheroes2" );
+        }
+        return h2::mapCatalog( data, h2::fheroes2Dirs( fheroes2Dir ) );
+    }
+
+    void exportItem( const std::string & name, const std::string & gameDir, const std::string & fheroes2Dir, const std::string & outDir, const h2::Variant variant )
     {
         const h2::GameData data = openGameData( gameDir );
         if ( const h2::Unit * unit = h2::findUnit( name ) ) {
@@ -173,7 +183,7 @@ The HOMM2_DIR environment variable is used if --data is not given.
 
         const std::filesystem::path path = std::filesystem::u8path( name );
         if ( h2::isMapFile( path ) ) {
-            const std::vector<h2::MapGroup> catalog = h2::mapCatalog( data );
+            const std::vector<h2::MapGroup> catalog = openMapCatalog( data, fheroes2Dir );
             const h2::MapFile * file = h2::findMap( catalog, name );
             const h2::Map map = h2::loadMap( file == nullptr ? path : file->path );
             h2::SpriteCache sprites( data );
@@ -252,16 +262,17 @@ The HOMM2_DIR environment variable is used if --data is not given.
     void run( const std::vector<std::string> & args )
     {
         std::string gameDir = gameDirFromEnvironment();
+        std::string fheroes2Dir;
         std::string outDir = ".";
         h2::Variant variant = h2::Variant::Original;
         std::vector<std::string> positional;
 
         for ( size_t i = 0; i < args.size(); ++i ) {
-            if ( args[i] == "--data" || args[i] == "--out" ) {
+            if ( args[i] == "--data" || args[i] == "--fheroes2-dir" || args[i] == "--out" ) {
                 if ( i + 1 == args.size() ) {
                     throw UsageError( args[i] + " needs a folder" );
                 }
-                ( args[i] == "--data" ? gameDir : outDir ) = args[i + 1];
+                ( args[i] == "--data" ? gameDir : args[i] == "--out" ? outDir : fheroes2Dir ) = args[i + 1];
                 ++i;
             }
             else if ( args[i] == "--fheroes2" ) {
@@ -296,7 +307,7 @@ The HOMM2_DIR environment variable is used if --data is not given.
             listAssets( h2::mapObjectCatalog( openGameData( gameDir ) ) );
         }
         else if ( command == "maps" && positional.size() == 1 ) {
-            listMaps( h2::mapCatalog( openGameData( gameDir ) ) );
+            listMaps( openMapCatalog( openGameData( gameDir ), fheroes2Dir ) );
         }
         else if ( command == "sounds" && positional.size() == 1 ) {
             listMedia( h2::soundCatalog( openGameData( gameDir ) ) );
@@ -311,7 +322,7 @@ The HOMM2_DIR environment variable is used if --data is not given.
             listFiles( gameDir );
         }
         else if ( command == "export" && positional.size() == 2 ) {
-            exportItem( positional[1], gameDir, outDir, variant );
+            exportItem( positional[1], gameDir, fheroes2Dir, outDir, variant );
         }
         else {
             throw UsageError( command.empty() ? "No command given" : "Wrong command or arguments" );

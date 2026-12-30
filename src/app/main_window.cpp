@@ -1,11 +1,14 @@
 #include "main_window.h"
 
+#include <algorithm>
 #include <atomic>
 #include <exception>
+#include <filesystem>
 #include <memory>
 #include <utility>
 #include <vector>
 
+#include <QActionGroup>
 #include <QDebug>
 #include <QDir>
 #include <QElapsedTimer>
@@ -28,6 +31,7 @@
 #include "file_cache.h"
 #include "h2core/asset.h"
 #include "h2core/catalog.h"
+#include "h2core/fheroes2_folder.h"
 #include "h2core/map.h"
 #include "h2core/media.h"
 #include "image_browser.h"
@@ -48,6 +52,24 @@ namespace
         return function();
     }
 
+    constexpr const char * gameKey = "gameFolder";
+    constexpr const char * fheroes2Key = "fheroes2Folder"; // empty or missing: found automatically
+
+    std::filesystem::path pathOf( const QString & dir )
+    {
+        return std::filesystem::u8path( dir.toStdString() );
+    }
+
+    QString textOf( const std::filesystem::path & dir )
+    {
+        return QDir::toNativeSeparators( QString::fromStdString( dir.u8string() ) );
+    }
+
+    std::filesystem::path chosenFheroes2Dir()
+    {
+        return pathOf( QSettings().value( fheroes2Key ).toString() );
+    }
+
     // Everything that the tabs show.
     struct Contents
     {
@@ -65,7 +87,7 @@ namespace
 
     // 'progress' gets a description and the percentage that is done. Exceptions from it end the loading.
     template <typename Progress>
-    Contents loadContents( const QString & dir, const QString & cachePath, const Progress & progress )
+    Contents loadContents( const QString & dir, const std::filesystem::path & fheroes2Dir, const QString & cachePath, const Progress & progress )
     {
         // Reading the maps takes most of the time by far if they are not in the cache, then come the videos.
         constexpr int mapsBegin = 5;
@@ -82,7 +104,7 @@ namespace
             // The one of the window belongs to another thread.
             FileCache cache( cachePath );
             return h2::mapCatalog(
-                data,
+                data, h2::fheroes2Dirs( fheroes2Dir ),
                 [&]( const size_t done, const size_t total ) {
                     progress( MainWindow::tr( "Reading map %1 of %2…" ).arg( done + 1 ).arg( total ),
                               mapsBegin + static_cast<int>( done * ( mapsEnd - mapsBegin ) / total ) );
@@ -132,6 +154,15 @@ MainWindow::MainWindow( const QString & cachePath, QWidget * parent )
     startLayout->addStretch();
     startLayout->addWidget( new QLabel( tr( "Choose the folder where Heroes of Might and Magic II is installed, the one that contains DATA." ) ), 0, Qt::AlignCenter );
     startLayout->addWidget( startButton, 0, Qt::AlignCenter );
+    // The scripts of fheroes2 copy the game data to one of its folders.
+    for ( const std::filesystem::path & dir : h2::fheroes2Dirs( chosenFheroes2Dir() ) ) {
+        if ( h2::isGameDir( dir ) ) {
+            const QString path = QString::fromStdString( dir.u8string() );
+            auto * button = new QPushButton( tr( "Open the game data of fheroes2 in %1" ).arg( textOf( dir ) ) );
+            connect( button, &QPushButton::clicked, this, [this, path]() { openAndRemember( path ); } );
+            startLayout->addWidget( button, 0, Qt::AlignCenter );
+        }
+    }
     startLayout->addStretch();
 
     auto * progressLayout = new QVBoxLayout( _progressPage );
@@ -162,6 +193,9 @@ MainWindow::MainWindow( const QString & cachePath, QWidget * parent )
     // Shortcuts are set separately because Qt before 6.3 has no addAction() that takes them in this order.
     _open = file->addAction( tr( "&Open game folder…" ), this, &MainWindow::chooseGameFolder );
     _open->setShortcut( QKeySequence::Open );
+    _fheroes2Menu = file->addMenu( tr( "&fheroes2 folder" ) );
+    connect( _fheroes2Menu, &QMenu::aboutToShow, this, &MainWindow::fillFheroes2Menu );
+    fillFheroes2Menu();
     _export = file->addAction( tr( "&Export selection…" ), this, [this]() { static_cast<Browser *>( _tabs->currentWidget() )->exportSelection(); } );
     _export->setShortcut( QKeySequence( Qt::CTRL | Qt::Key_E ) );
     // Also for a right click in the trees, which selects the item first.
@@ -207,9 +241,10 @@ bool MainWindow::openGameFolder( const QString & dir )
     Contents contents;
     std::exception_ptr error;
     std::atomic<bool> isCancelled = false;
+    const std::filesystem::path fheroes2Dir = chosenFheroes2Dir();
     const std::unique_ptr<QThread> thread( QThread::create( [&]() {
         try {
-            contents = loadContents( dir, _cache->path(), [&]( const QString & step, const int percent ) {
+            contents = loadContents( dir, fheroes2Dir, _cache->path(), [&]( const QString & step, const int percent ) {
                 if ( isCancelled ) {
                     throw Cancelled{};
                 }
@@ -292,6 +327,7 @@ void MainWindow::openGameFolderLater( const QString & dir )
 void MainWindow::beginProgress( const QString & dir )
 {
     _open->setEnabled( false );
+    _fheroes2Menu->setEnabled( false );
     _export->setEnabled( false );
     _progressTitle->setText( tr( "Opening %1" ).arg( QDir::toNativeSeparators( dir ) ) );
     _pages->setCurrentWidget( _progressPage );
@@ -302,6 +338,7 @@ void MainWindow::beginProgress( const QString & dir )
 void MainWindow::endProgress()
 {
     _open->setEnabled( true );
+    _fheroes2Menu->setEnabled( true );
     _export->setEnabled( _store != nullptr );
     _pages->setCurrentIndex( _store != nullptr ? _pages->indexOf( _tabs ) : 0 );
 }
@@ -314,13 +351,74 @@ void MainWindow::showProgress( const QString & step, const int percent )
 
 void MainWindow::chooseGameFolder()
 {
-    QSettings settings;
-    const QString dir = QFileDialog::getExistingDirectory( this, tr( "Open game folder" ), settings.value( "gameFolder" ).toString() );
+    const QString dir = QFileDialog::getExistingDirectory( this, tr( "Open game folder" ), QSettings().value( gameKey ).toString() );
+    if ( !dir.isEmpty() ) {
+        openAndRemember( dir );
+    }
+}
+
+void MainWindow::openAndRemember( const QString & dir )
+{
+    qInfo().noquote() << "Game folder chosen:" << QDir::toNativeSeparators( dir );
+    if ( openGameFolder( dir ) ) {
+        QSettings().setValue( gameKey, dir );
+    }
+}
+
+// Shows which folder is used, and lets the user choose another one or go back to the one that is found automatically.
+void MainWindow::fillFheroes2Menu()
+{
+    _fheroes2Menu->clear();
+    delete _fheroes2Menu->findChild<QActionGroup *>();
+    auto * group = new QActionGroup( _fheroes2Menu );
+    const QString chosen = QSettings().value( fheroes2Key ).toString();
+
+    // The game folder goes first there too.
+    std::vector<std::filesystem::path> dirs = h2::fheroes2Dirs();
+    if ( _store != nullptr ) {
+        dirs.insert( dirs.begin(), _store->data().gameDir() );
+    }
+    const auto found = std::find_if( dirs.begin(), dirs.end(), h2::isFheroes2Dir );
+    QAction * automatic = _fheroes2Menu->addAction( found == dirs.end() ? tr( "&Automatic, not found" ) : tr( "&Automatic: %1" ).arg( textOf( *found ) ), this,
+                                                    [this]() { setFheroes2Folder( {} ); } );
+    automatic->setCheckable( true );
+    automatic->setChecked( chosen.isEmpty() );
+    group->addAction( automatic );
+
+    if ( !chosen.isEmpty() ) {
+        QAction * action = _fheroes2Menu->addAction( QDir::toNativeSeparators( chosen ) );
+        action->setCheckable( true );
+        action->setChecked( true );
+        group->addAction( action );
+    }
+    _fheroes2Menu->addSeparator();
+    _fheroes2Menu->addAction( tr( "&Choose…" ), this, &MainWindow::chooseFheroes2Folder );
+}
+
+void MainWindow::chooseFheroes2Folder()
+{
+    const QString dir = QFileDialog::getExistingDirectory( this, tr( "Choose the folder of fheroes2" ), QSettings().value( fheroes2Key ).toString() );
     if ( dir.isEmpty() ) {
         return;
     }
-    qInfo().noquote() << "Game folder chosen:" << QDir::toNativeSeparators( dir );
-    if ( openGameFolder( dir ) ) {
-        settings.setValue( "gameFolder", dir );
+    if ( !h2::isFheroes2Dir( pathOf( dir ) ) ) {
+        QMessageBox::warning( this, tr( "Not a folder of fheroes2" ),
+                              tr( "%1 has neither maps of fheroes2 in a folder \"maps\" nor the file files/data/resurrection.h2d." ).arg( QDir::toNativeSeparators( dir ) ) );
+        return;
     }
+    setFheroes2Folder( dir );
+}
+
+void MainWindow::setFheroes2Folder( const QString & dir )
+{
+    qInfo().noquote() << "fheroes2 folder chosen:" << ( dir.isEmpty() ? "automatic" : QDir::toNativeSeparators( dir ) );
+    QSettings().setValue( fheroes2Key, dir );
+    if ( _store == nullptr ) {
+        return;
+    }
+    // Only the list of maps depends on it.
+    const StepTiming timing( "List maps again" );
+    _maps->setContents( _store.get(), _cache.get(),
+                        h2::mapCatalog( _store->data(), h2::fheroes2Dirs( chosenFheroes2Dir() ), {},
+                                        [this]( const auto & file, const auto & read ) { return _cache->mapHeader( file, read ); } ) );
 }

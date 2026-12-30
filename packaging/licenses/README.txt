@@ -10,7 +10,6 @@ In every package
 
 fheroes2, https://github.com/ihhub/fheroes2
   Program code: GNU General Public License, version 2 or later (fheroes2.txt).
-  Maps in files/maps: they come with fheroes2, their authors are named in the maps.
   Artwork in files/data/resurrection.h2d: by the fheroes2 project, Creative Commons Attribution-ShareAlike 4.0
   (fheroes2-artwork.txt). It is not changed. The file names the author of each picture, open it in a text editor to see them.
 

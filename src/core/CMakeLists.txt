@@ -3,6 +3,7 @@ add_library(h2core STATIC
   include/h2core/asset.h
   include/h2core/catalog.h
   include/h2core/engine.h
+  include/h2core/fheroes2_folder.h
   include/h2core/game_data.h
   include/h2core/image.h
   include/h2core/map.h
@@ -17,6 +18,7 @@ add_library(h2core STATIC
   catalog.cpp
   cd_image.cpp
   engine.cpp
+  fheroes2_folder.cpp
   files.cpp
   game_data.cpp
   image_decoder.cpp

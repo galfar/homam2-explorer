@@ -74,14 +74,16 @@ namespace h2
         using std::runtime_error::runtime_error;
     };
 
-    // The maps in the MAPS folder of the game and those that come with fheroes2. Unreadable files are left out, but not
-    // those of an unsupported version, so that loadMap() can tell what is wrong with them.
+    // The maps in the MAPS folder of the game, and those in the format of fheroes2 also from the folders 'fheroes2Dirs', see
+    // h2::fheroes2Dirs(). If several folders have a file of the same name, the first one counts. Unreadable files are left
+    // out, but not those of an unsupported version, so that loadMap() can tell what is wrong with them.
     // This reads a part of every file, so 'progress' is called before each one. Exceptions from it end the search.
     using MapProgress = std::function<void( size_t done, size_t total )>;
     // 'cache' can avoid the reading: it returns a header that it has remembered, or calls 'read' and returns the result.
     // It has to let the exceptions of 'read' pass. The size and the date in 'file' are already known on most platforms.
     using MapHeaderCache = std::function<MapHeader( const std::filesystem::directory_entry & file, const std::function<MapHeader()> & read )>;
-    std::vector<MapGroup> mapCatalog( const GameData & data, const MapProgress & progress = {}, const MapHeaderCache & cache = {} );
+    std::vector<MapGroup> mapCatalog( const GameData & data, const std::vector<std::filesystem::path> & fheroes2Dirs = {}, const MapProgress & progress = {},
+                                      const MapHeaderCache & cache = {} );
 
     // Finds a map by ID, file name or title, ignoring case. Returns nullptr if there is none.
     const MapFile * findMap( const std::vector<MapGroup> & catalog, std::string_view name );

@@ -176,7 +176,12 @@ submodule version and a new build. Replacing `resurrection.h2d` alone does nothi
 |---|---|---|
 | Lists of units, spells, artifacts and map objects | Tables compiled into the program | New entries appear after an update of the submodule |
 | fheroes2's own images | `files/data/resurrection.h2d` next to the program. The build copies it from the submodule | It has to be the version that belongs to the program |
-| FH2M maps | fheroes2's reader, which refuses versions newer than its own | See below |
+| Reader of FH2M maps | fheroes2's reader, which refuses versions newer than its own | See below |
+
+**The maps of fheroes2 are not included.** `h2::fheroes2Dirs` finds an installed fheroes2 and `h2::mapCatalog` reads its maps.
+fheroes2 stores nowhere where it or the game data is. It looks into the folder of `FHEROES2_DATA`, of its program and of the user, so we
+try those, the entry of its installer in the Windows registry, and where Linux packages, Flatpak and macOS put it. The user can
+choose the folder of the program instead. Its folder never replaces our `resurrection.h2d`, which can be of another version.
 
 **FH2M versions.** The map editor of fheroes2 always saves the newest version, so a map can be too new even if it uses no new
 objects. For example, release 1.1.18 reads versions up to 13, and 1.1.19 saves version 14. `h2::loadMap` then throws

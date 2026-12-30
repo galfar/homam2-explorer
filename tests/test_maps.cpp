@@ -17,6 +17,7 @@
 
 #include "check.h"
 #include "game_folder.h"
+#include "h2core/fheroes2_folder.h"
 #include "h2core/game_data.h"
 #include "h2core/map.h"
 #include "h2core/map_painter.h"
@@ -160,6 +161,40 @@ namespace
             }
         }
     }
+
+    // Finds fheroes2 in FHEROES2_DATA, which CMake sets, or takes the folder that the user has chosen.
+    void checkFheroes2Dirs()
+    {
+        const auto has = []( const std::vector<fs::path> & dirs, const fs::path & dir ) {
+            return std::any_of( dirs.begin(), dirs.end(), [&dir]( const fs::path & other ) { return fs::equivalent( dir, other ); } );
+        };
+        const fs::path source = fs::path( MAPS_DIR ).parent_path();
+        CHECK( h2::isFheroes2Dir( source ) && !h2::isGameDir( source ) );
+        CHECK( has( h2::fheroes2Dirs(), source ) );
+
+        const fs::path root = "test_maps_fheroes2";
+        fs::remove_all( root );
+        const fs::path installed = root / "fheroes2";
+        fs::create_directories( installed / "MAPS" );
+        CHECK( !h2::isFheroes2Dir( installed ) && !h2::isFheroes2Dir( root / "gone" ) );
+        fs::copy_file( fs::path( MAPS_DIR ) / "Lost_Temple.fh2m", installed / "MAPS" / "Lost_Temple.fh2m" );
+        CHECK( h2::isFheroes2Dir( installed ) );
+        CHECK( h2::fheroes2Dirs( installed ).front() == installed && !has( h2::fheroes2Dirs( installed ), source ) );
+        // A folder that is gone does not count.
+        CHECK( has( h2::fheroes2Dirs( root / "gone" ), source ) );
+
+        // The application of macOS.
+        const fs::path bundle = root / "fheroes2.app";
+        fs::create_directories( bundle / "Contents" / "Resources" / "h2d" );
+        std::ofstream( bundle / "Contents" / "Resources" / "h2d" / "resurrection.h2d" ) << 'x';
+        CHECK( h2::isFheroes2Dir( bundle ) );
+        CHECK( h2::fheroes2Dirs( bundle ).front() == bundle / "Contents" / "Resources" );
+
+        fs::create_directories( installed / "data" );
+        std::ofstream( installed / "data" / "heroes2.agg" ) << 'x';
+        CHECK( h2::isGameDir( installed ) );
+        fs::remove_all( root );
+    }
 }
 
 int main()
@@ -172,6 +207,7 @@ int main()
         }
     }
     CHECK( bundled >= 13 );
+    checkFheroes2Dirs();
     checkDamagedFiles( fs::path( MAPS_DIR ) / "Lost_Temple.fh2m" );
     checkNewerVersion( fs::path( MAPS_DIR ) / "Lost_Temple.fh2m" );
     CHECK( !h2::isMapFile( "GROUND32.TIL" ) );
@@ -184,7 +220,12 @@ int main()
 
     try {
         const h2::GameData data( dir );
-        const std::vector<h2::MapGroup> catalog = h2::mapCatalog( data );
+        const std::vector<h2::MapGroup> catalog = h2::mapCatalog( data, h2::fheroes2Dirs() );
+        // Opening the game changes the variable for the code of fheroes2, but not what is found.
+        CHECK( h2::findMap( catalog, "Lost_Temple.fh2m" ) != nullptr );
+        // Only maps in its own format come from there, and none of them twice.
+        const std::vector<h2::MapGroup> doubled = h2::mapCatalog( data, { fs::path( MAPS_DIR ).parent_path(), data.gameDir(), fs::path( MAPS_DIR ).parent_path() } );
+        CHECK( doubled.size() == catalog.size() && doubled.front().maps.size() == catalog.front().maps.size() );
         h2::SpriteCache sprites( data );
         const bool demo = isDemo( dir );
         std::set<std::string> ids;

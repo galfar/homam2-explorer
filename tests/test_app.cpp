@@ -740,6 +740,70 @@ namespace
         compare( drawn, shade );
     }
 
+    // Choosing the folder of fheroes2 changes the list of maps at once.
+    void testFheroes2Folder( MainWindow & window )
+    {
+        QMenu * menu = nullptr;
+        for ( QMenu * other : window.findChildren<QMenu *>() ) {
+            menu = other->title().contains( "fheroes2" ) ? other : menu;
+        }
+        CHECK( menu != nullptr );
+        if ( menu == nullptr ) {
+            return;
+        }
+        const auto choose = [&]( const QString & dir ) {
+            bool isTold = false;
+            QTimer timer;
+            QObject::connect( &timer, &QTimer::timeout, &window, [&]() {
+                QWidget * modal = QApplication::activeModalWidget();
+                if ( auto * dialog = qobject_cast<QFileDialog *>( modal ) ) {
+                    dialog->setDirectory( dir );
+                    dialog->selectFile( dir );
+                    QMetaObject::invokeMethod( dialog, "accept" );
+                }
+                else if ( modal != nullptr ) {
+                    isTold = true;
+                    modal->close();
+                }
+            } );
+            timer.start( 10 );
+            menu->actions().back()->trigger();
+            return !isTold;
+        };
+        const auto mapCount = [&]() {
+            const QTreeWidgetItem * group = findItem( window.maps()->tree(), "Maps for fheroes2" );
+            return group == nullptr ? 0 : group->childCount();
+        };
+        const auto update = [&]() { QMetaObject::invokeMethod( menu, "aboutToShow" ); };
+
+        const int all = mapCount();
+        CHECK( all >= 13 );
+        update();
+        CHECK( menu->grab().save( "test_app_images/fheroes2_menu.png" ) );
+        CHECK( menu->actions().size() == 4 && menu->actions()[1]->isChecked() && !menu->actions()[0]->isChecked() );
+
+        // Something else is refused.
+        const QTemporaryDir dir( "test_app_fheroes2_XXXXXX" );
+        const QString path = QFileInfo( dir.path() ).absoluteFilePath();
+        CHECK( !choose( path ) );
+        CHECK( mapCount() == all );
+
+        CHECK( QDir( path ).mkdir( "maps" ) );
+        CHECK( QFile::copy( QString( FHEROES2_DIR ) + "/maps/Lost_Temple.fh2m", path + "/maps/Only here.fh2m" ) );
+        CHECK( choose( path ) );
+        CHECK( mapCount() >= 1 && mapCount() < all + 1 );
+        const h2::Map map = h2::loadMap( std::filesystem::u8path( ( path + "/maps/Only here.fh2m" ).toStdString() ) );
+        CHECK( findItem( window.maps()->tree(), QString::fromStdString( map.name ) ) != nullptr );
+
+        update();
+        menu->actions().front()->trigger();
+        CHECK( QSettings().value( "fheroes2Folder" ).toString().isEmpty() );
+        update();
+        CHECK( menu->actions().size() == 3 && menu->actions().front()->isChecked() );
+        CHECK( choose( FHEROES2_DIR ) );
+        CHECK( mapCount() == all );
+    }
+
     void testMaps( MainWindow & window, const QString & gameDir, const bool demo )
     {
         MapBrowser * browser = window.maps();
@@ -1051,6 +1115,9 @@ int main( int argc, char ** argv )
     QSettings::setDefaultFormat( QSettings::IniFormat );
     QSettings::setPath( QSettings::IniFormat, QSettings::UserScope, QFileInfo( settings.path() ).absoluteFilePath() );
 
+    // The tests must not depend on what is installed.
+    QSettings().setValue( "fheroes2Folder", FHEROES2_DIR );
+
     MainWindow window( settings.path() + "/cache.sqlite" );
     window.setAttribute( Qt::WA_DontShowOnScreen );
     window.show();
@@ -1080,6 +1147,7 @@ int main( int argc, char ** argv )
     testUnits( window );
     const bool demo = isDemo( dir.toStdString() );
     testAssets( window, demo );
+    testFheroes2Folder( window );
     testMaps( window, dir, demo );
     testMedia( window );
     window.findChild<QTabWidget *>()->setCurrentWidget( window.sprites() );

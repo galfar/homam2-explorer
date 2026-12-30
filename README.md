@@ -76,6 +76,10 @@ Start `h2explorer` and choose the game folder, the one that contains `DATA`. It 
 Settings are stored in `%APPDATA%\galfar.github.io\HoMaM2 Explorer.ini` on Windows and in
 `~/.config/galfar.github.io/HoMaM2 Explorer.conf` on Linux.
 
+If you have fheroes2 too, its maps and those you made with its map editor are included. It is found in the usual places and
+in the game folder. If yours is somewhere else, for example unpacked from a ZIP file, choose it with "fheroes2 folder" in the
+File menu.
+
 If something goes wrong, look into the log file. It is `%LOCALAPPDATA%\galfar.github.io\HoMaM2 Explorer\h2explorer.log` on
 Windows and `~/.local/share/galfar.github.io/HoMaM2 Explorer/h2explorer.log` on Linux.
 It also has the times that opening, showing and exporting things took. Start with `--timings` to see their single steps too.
@@ -97,7 +101,7 @@ The Map objects tab shows everything the map editor of fheroes2 can place, inclu
 The Tiles tab has the terrain grouped by kind, such as grass or lava.
 
 The Maps tab lists the maps in the `MAPS` folder of the game, the scenarios of each campaign in the order in which they are
-played, and the maps that come with fheroes2.
+played, and the maps of fheroes2 if it is installed.
 Choose an object from the list to find it on the map, or click on the map to see what is there. Maps look as they do in
 the map editor, so random towns, heroes and monsters are not replaced by real ones. They are only animated at 100% or more.
 
@@ -122,7 +126,8 @@ h2x videos --data "C:\Games\HoMM 2 Gold"
 h2x export video-intro --data "C:\Games\HoMM 2 Gold" --out videos
 ```
 
-A map can also be the path of a file that is somewhere else.
+A map can also be the path of a file that is somewhere else. Maps of an installed fheroes2 are included, use `--fheroes2-dir`
+if it is not found.
 
 Add `--fheroes2` to `unit` or to the export of a unit to get the version corrected by fheroes2.
 
@@ -187,4 +192,4 @@ Each is a single file:
 GPL v3, see [LICENSE](LICENSE). No game assets are included, you need your own copy of the game.
 
 The build copies `resurrection.h2d`, artwork made by the fheroes2 project, next to the programs. It is licensed under
-[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). It also copies the maps that come with fheroes2.
+[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).

@@ -286,7 +286,8 @@ namespace h2
         return it == tile.ground.rend() ? nullptr : &*it;
     }
 
-    std::vector<MapGroup> mapCatalog( const GameData & data, const MapProgress & progress, const MapHeaderCache & cache )
+    std::vector<MapGroup> mapCatalog( const GameData & data, const std::vector<fs::path> & fheroes2Dirs, const MapProgress & progress,
+                                      const MapHeaderCache & cache )
     {
         std::vector<MapGroup> groups;
         for ( int i = 0; i < campaignCount; ++i ) {
@@ -300,7 +301,14 @@ namespace h2
         if ( const fs::path dir = detail::findChild( data.gameDir(), "maps" ); !dir.empty() ) {
             findMapFiles( dir, files );
         }
-        findMapFiles( detail::programDir() / "files" / "maps", files );
+        for ( const fs::path & fheroes2Dir : fheroes2Dirs ) {
+            // They can also have copies of the original maps, but those belong to the game folder that is open.
+            std::vector<fs::directory_entry> found;
+            if ( const fs::path dir = detail::findChild( fheroes2Dir, "maps" ); !dir.empty() ) {
+                findMapFiles( dir, found );
+            }
+            std::copy_if( found.begin(), found.end(), std::back_inserter( files ), []( const fs::directory_entry & entry ) { return isFh2m( entry.path() ); } );
+        }
         for ( size_t i = 0; i < files.size(); ++i ) {
             if ( progress ) {
                 progress( i, files.size() );
