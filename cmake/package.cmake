@@ -9,6 +9,10 @@ endif()
 install(TARGETS h2x RUNTIME DESTINATION .)
 install(DIRECTORY $<TARGET_FILE_DIR:h2x>/files DESTINATION .)
 install(FILES README.md LICENSE DESTINATION .)
+install(DIRECTORY packaging/licenses DESTINATION .)
+install(FILES ${FHEROES2_ROOT}/LICENSE DESTINATION licenses RENAME fheroes2.txt)
+install(FILES ${FHEROES2_ROOT}/LICENSE-ART DESTINATION licenses RENAME fheroes2-artwork.txt)
+install(FILES ${FHEROES2_SRC}/thirdparty/libsmacker/COPYING DESTINATION licenses RENAME libsmacker.txt)
 
 if(WIN32)
   # The build has already put the libraries and Qt plugins next to the program. The DirectX compiler is only for 3D.
@@ -23,6 +27,14 @@ if(WIN32)
   set(CMAKE_INSTALL_SYSTEM_RUNTIME_DESTINATION .)
   include(InstallRequiredSystemLibraries)
 
+  # Qt lists what it contains in these files, but not all versions have them.
+  if(TARGET h2explorer)
+    get_target_property(qmake Qt6::qmake IMPORTED_LOCATION)
+    get_filename_component(qt_dir ${qmake} DIRECTORY)
+    get_filename_component(qt_dir ${qt_dir} DIRECTORY)
+    install(FILES ${qt_dir}/sbom/qtbase-${Qt6_VERSION}.spdx ${qt_dir}/sbom/qtsvg-${Qt6_VERSION}.spdx DESTINATION licenses OPTIONAL)
+  endif()
+
   # Their licenses ask for a copy of the text.
   file(GLOB licenses "${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/share/*/copyright")
   foreach(license IN LISTS licenses)
@@ -36,6 +48,6 @@ endif()
 
 string(TOLOWER "${CMAKE_SYSTEM_NAME}" system)
 set(CPACK_GENERATOR ZIP)
-set(CPACK_PACKAGE_FILE_NAME ${PROJECT_NAME}-${system}-x64)
+set(CPACK_PACKAGE_FILE_NAME ${PROJECT_NAME}-${PROJECT_VERSION}-${system}-x64)
 set(CPACK_STRIP_FILES ON)
 include(CPack)

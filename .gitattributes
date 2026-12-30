@@ -4,3 +4,4 @@
 /cmake/vcpkg-ports/** text eol=lf
 *.sh text eol=lf
 *.desktop text eol=lf
+*.ico binary

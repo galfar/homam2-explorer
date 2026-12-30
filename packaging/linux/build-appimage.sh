@@ -13,7 +13,8 @@ build=$(cd "$1" && pwd)
 export QMAKE=${QMAKE:-$(command -v qmake6)}
 appdir=$build/AppDir
 tools=$build/appimage-tools
-output=$build/homam2-explorer-linux-x64.AppImage
+version=$(sed -n 's/^CMAKE_PROJECT_VERSION:STATIC=//p' "$build/CMakeCache.txt")
+output=$build/homam2-explorer-$version-linux-x64.AppImage
 
 download() {
   local file=$tools/$1 url=$2 sha256=$3
@@ -55,6 +56,12 @@ done
 rm -rf "$appdir"
 cmake --install "$build" --config Release --prefix "$appdir/usr/bin"
 
+# What Qt contains. The licenses of the other libraries are added by linuxdeploy, as Ubuntu has them.
+qt_sbom=$("$QMAKE" -query QT_INSTALL_PREFIX)/sbom
+for module in qtbase qtsvg qtwayland; do
+  install -D -m 644 -t "$appdir/usr/bin/licenses" "$qt_sbom/$module"-[0-9.]*[0-9].spdx
+done
+
 sound_font=TimGM6mb.sf2
 install -D -m 644 -t "$appdir/usr/share/sounds/sf2" /usr/share/sounds/sf2/$sound_font
 install -D -m 644 -t "$appdir/usr/share/doc/timgm6mb-soundfont" /usr/share/doc/timgm6mb-soundfont/copyright
@@ -65,7 +72,7 @@ cat > "$appdir/apprun-hooks/homam2-explorer.sh" <<HOOK
 # to prefer SDL_SOUNDFONTS to its own default.
 export SDL_SOUNDFONTS="\${SDL_SOUNDFONTS:-\$this_dir/usr/share/sounds/sf2/$sound_font}"
 export SDL_FORCE_SOUNDFONTS=1
-# "homam2-explorer-linux-x64.AppImage h2x ..." starts the command line program.
+# "homam2-explorer-<version>-linux-x64.AppImage h2x ..." starts the command line program.
 if [ "\${1:-}" = h2x ]; then
   shift
   exec "\$this_dir/usr/bin/h2x" "\$@"
@@ -100,7 +107,7 @@ export LDAI_OUTPUT=$output
 # Left out by default because most systems have it, but the MIDI library cannot even be loaded without it.
 jack=$(ldconfig -p | awk '$1 == "libjack.so.0" && /x86-64/ { path = $NF } END { print path }')
 
-rm -f "$output"
+rm -f "$build"/homam2-explorer-*.AppImage
 cd "$build"
 "$tools/bin/linuxdeploy-x86_64.AppImage" --appdir "$appdir" --plugin qt --output appimage \
   --executable "$appdir/usr/bin/h2explorer" --executable "$appdir/usr/bin/h2x" --library "$jack" \

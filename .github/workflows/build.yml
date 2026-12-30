@@ -21,8 +21,8 @@ jobs:
       matrix:
         include:
           # The programs run on the Ubuntu version they are built on and anything newer, so this uses an old one.
-          - { name: Linux, os: ubuntu-latest, container: "ubuntu:22.04", package: homam2-explorer-linux-x64.zip }
-          - { name: Windows, os: windows-2025, package: homam2-explorer-windows-x64.zip }
+          - { name: Linux, os: ubuntu-latest, container: "ubuntu:22.04", package: true }
+          - { name: Windows, os: windows-2025, package: true }
           # Only built and tested, there is no package for it yet.
           - { name: macOS, os: macos-15 }
     runs-on: ${{ matrix.os }}
@@ -105,23 +105,28 @@ jobs:
 
       - name: Package
         if: matrix.package
-        env:
-          PACKAGE: ${{ matrix.package }}
+        id: package
         run: |
           cd build/ci
           # Windows also has a "cpack" that belongs to Chocolatey.
           "$(dirname "$(command -v cmake)")/cpack" -C Release
+          package=$(ls homam2-explorer-*.zip)
+          echo "zip=$package" >> "$GITHUB_OUTPUT"
           # The package must work on its own.
           mkdir package-test
           cd package-test
-          cmake -E tar xf "../$PACKAGE"
-          "./${PACKAGE%.zip}/h2x" unit phoenix
+          cmake -E tar xf "../$package"
+          cd "${package%.zip}"
+          ./h2x unit phoenix
+          ls licenses/{README,LGPL-3.0,fheroes2,fheroes2-artwork,libsmacker}.txt
+          [ "$RUNNER_OS" != Windows ] || ls licenses/{sdl2,sdl2-mixer}.txt licenses/qt{base,svg}-*.spdx
 
       # The same programs as in the ZIP, but with a newer Qt than Ubuntu 22.04 has.
       - name: Make the AppImage (Linux)
         if: runner.os == 'Linux'
         env:
           QT_VERSION: 6.8.3
+        id: appimage
         run: |
           aqt install-qt linux desktop $QT_VERSION linux_gcc_64 --archives qtbase qtwayland qtsvg icu --outputdir "$PWD/build/qt"
           qt="$PWD/build/qt/$QT_VERSION/gcc_64"
@@ -129,9 +134,11 @@ jobs:
           QMAKE="$qt/bin/qmake" bash packaging/linux/build-appimage.sh build/ci
           # Containers cannot mount it, so it has to unpack itself.
           export APPIMAGE_EXTRACT_AND_RUN=1 SDL_AUDIODRIVER=dummy QT_QPA_PLATFORM=offscreen HOMM2_DIR="$PWD/demo"
-          build/ci/homam2-explorer-linux-x64.AppImage h2x unit phoenix
+          appimage=$(ls build/ci/homam2-explorer-*.AppImage)
+          echo "file=$appimage" >> "$GITHUB_OUTPUT"
+          "$appimage" h2x unit phoenix
           # The GUI must still be running when the time is over, which "timeout" reports as 124.
-          timeout 10 build/ci/homam2-explorer-linux-x64.AppImage || [ $? = 124 ]
+          timeout 10 "$appimage" || [ $? = 124 ]
 
       # The file is already a ZIP. Zipping it again would be a nuisance, and zipping the folder here would make
       # the Linux programs lose their permission to run.
@@ -139,7 +146,7 @@ jobs:
         if: matrix.package
         uses: actions/upload-artifact@v7
         with:
-          path: build/ci/${{ matrix.package }}
+          path: build/ci/${{ steps.package.outputs.zip }}
           archive: false
           if-no-files-found: error
 
@@ -147,6 +154,39 @@ jobs:
         if: runner.os == 'Linux'
         uses: actions/upload-artifact@v7
         with:
-          path: build/ci/homam2-explorer-linux-x64.AppImage
+          path: ${{ steps.appimage.outputs.file }}
           archive: false
           if-no-files-found: error
+
+  # A tag such as v0.5.0 makes a draft that is published by hand, see docs/RELEASING.md.
+  # Started by hand, this only checks that everything for a release is there.
+  release:
+    name: Release
+    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+
+      - uses: actions/download-artifact@v8
+        with:
+          path: release
+          merge-multiple: true
+
+      - name: Add the source code and checksums
+        run: |
+          bash packaging/prepare-release.sh release ${{ github.ref_type == 'tag' && '"$GITHUB_REF_NAME"' || '' }}
+          ls -l release
+          cat release/SHA256SUMS.txt release.md
+
+      - name: Make a draft
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" release/* --draft --verify-tag \
+            --title "HoMaM2 Explorer ${GITHUB_REF_NAME#v}" --notes-file release.md

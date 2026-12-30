@@ -23,12 +23,15 @@ void showAbout( QWidget * parent )
     // Links open in the browser.
     box.setTextInteractionFlags( Qt::TextBrowserInteraction );
     box.setText( QObject::tr( "<h3>HoMaM2 Explorer</h3>A tool for exploring the data of Heroes of Might and Magic II." ) );
+    const QString unofficial = QObject::tr( "This is an unofficial fan project, not affiliated with or endorsed by Ubisoft or the fheroes2 project. "
+                                            "Heroes of Might and Magic is a trademark of Ubisoft Entertainment." );
     box.setInformativeText(
         "<table>" + row( QObject::tr( "Version" ), QObject::tr( "%1 (built on %2)" ).arg( QApplication::applicationVersion(), H2_BUILD_DATE ) )
         + row( QObject::tr( "Built with" ), link( "https://github.com/ihhub/fheroes2", "fheroes2" ) + ' ' + QString::fromStdString( h2::engineVersion() ) )
+        + row( QObject::tr( "Libraries" ), link( "https://www.qt.io", "Qt" ) + ' ' + qVersion() + ", " + link( "https://www.libsdl.org", "SDL" ) )
         + row( QObject::tr( "Author" ), "Marek Mauder" )
         + row( QObject::tr( "Website" ), link( "https://github.com/galfar/homam2-explorer", "github.com/galfar/homam2-explorer" ) )
-        + row( QObject::tr( "License" ), link( "https://www.gnu.org/licenses/gpl-3.0.html", QObject::tr( "GNU General Public License, version 3" ) ) ) + "</table>" );
+        + row( QObject::tr( "License" ), link( "https://www.gnu.org/licenses/gpl-3.0.html", QObject::tr( "GNU General Public License, version 3" ) ) ) + "</table><p>" + unofficial + "</p>" );
     box.setStandardButtons( QMessageBox::Close );
     box.exec();
 }

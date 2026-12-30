@@ -1,0 +1,11 @@
+# Gives a program its icon and what Windows shows under Properties > Details.
+function(h2_add_version_resource target description)
+  if(NOT WIN32)
+    return()
+  endif()
+  set(name ${target})
+  set(icon ${PROJECT_SOURCE_DIR}/src/app/icon.ico)
+  configure_file(${PROJECT_SOURCE_DIR}/cmake/version.rc.in ${CMAKE_CURRENT_BINARY_DIR}/${target}.rc @ONLY)
+  target_sources(${target} PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/${target}.rc)
+  set_property(SOURCE ${CMAKE_CURRENT_BINARY_DIR}/${target}.rc APPEND PROPERTY OBJECT_DEPENDS ${icon})
+endfunction()

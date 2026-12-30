@@ -11,6 +11,7 @@ if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
 endif()
 
 include(cmake/fheroes2.cmake)
+include(cmake/version_resource.cmake)
 
 # Warnings for our own code only.
 add_library(h2_warnings INTERFACE)

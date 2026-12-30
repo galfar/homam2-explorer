@@ -71,6 +71,7 @@ target_include_directories(h2app PRIVATE ${build_date_dir})
 add_executable(h2explorer WIN32 MACOSX_BUNDLE main.cpp)
 target_link_libraries(h2explorer PRIVATE h2app h2_warnings)
 target_compile_definitions(h2explorer PRIVATE H2_VERSION="${PROJECT_VERSION}")
+h2_add_version_resource(h2explorer "HoMaM2 Explorer")
 qt_add_resources(h2explorer icon PREFIX "/" FILES icon.png)
 
 # Copies the Qt DLLs and plugins next to a program so that it starts without Qt in PATH.

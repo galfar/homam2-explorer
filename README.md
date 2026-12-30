@@ -3,6 +3,9 @@
 A tool for exploring the units, sprites, maps and other data of Heroes of Might and Magic II.
 It is built on the file format and game logic code of [fheroes2](https://github.com/ihhub/fheroes2).
 
+This is an unofficial fan project, not affiliated with or endorsed by Ubisoft or the fheroes2 project.
+Heroes of Might and Magic is a trademark of Ubisoft Entertainment.
+
 Early stage. So far there is:
 
 - `h2explorer`, a GUI for units with their animations, stats and sounds, for spells, artifacts and map objects,
@@ -13,20 +16,23 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the design and the plan.
 
 ## Download
 
-Every push is built for Windows and Linux (x64). Open the latest successful run on the
-[Actions page](https://github.com/galfar/homam2-explorer/actions/workflows/build.yml) and download a file from its
-artifacts. This needs a GitHub account. Unpack a ZIP file anywhere and start `h2explorer`.
+Get the packages for Windows and Linux (x64) from the [Releases page](https://github.com/galfar/homam2-explorer/releases).
+Unpack a ZIP file anywhere and start `h2explorer`.
 
-- **Windows**: everything needed is included.
+- **Windows**: everything needed is included. The program is not signed, so Windows may warn you when you start it for the
+  first time. Choose "More info" and "Run anyway".
 - **Linux, AppImage**: one file with everything included, for Ubuntu 22.04 and other systems of that age or newer. Make it
-  executable (`chmod +x homam2-explorer-linux-x64.AppImage`) and start it. With `h2x` as the first argument it is the
-  command line program: `./homam2-explorer-linux-x64.AppImage h2x unit phoenix`.
+  executable (`chmod +x homam2-explorer-*.AppImage`) and start it. With `h2x` as the first argument it is the
+  command line program: `./homam2-explorer-*.AppImage h2x unit phoenix`.
   If AppImageLauncher opens and says "Not an AppImage", start the file from a terminal instead.
 - **Linux, ZIP**: smaller, for the same systems. Qt and SDL come from the package manager:
   `sudo apt install libqt6widgets6 qt6-qpa-plugins libqt6sql6-sqlite libsdl2-2.0-0 libsdl2-mixer-2.0-0`
 
+Every push is built too. Those packages are artifacts of the runs on the
+[Actions page](https://github.com/galfar/homam2-explorer/actions/workflows/build.yml), which needs a GitHub account.
+
 The Windows ZIP and the AppImage include [Qt](https://www.qt.io) under the LGPL v3. The AppImage also has the sound font
-TimGM6mb by Tim Brechbill (GPL v2) for MIDI music.
+TimGM6mb by Tim Brechbill (GPL v2) for MIDI music. The folder `licenses` has the details and the texts.
 
 ## Building
 
