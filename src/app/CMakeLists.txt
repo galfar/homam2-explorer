@@ -10,6 +10,8 @@ add_library(h2app STATIC
   asset_view.h
   browser.cpp
   browser.h
+  elided_label.cpp
+  elided_label.h
   export_dialog.cpp
   export_dialog.h
   file_cache.cpp

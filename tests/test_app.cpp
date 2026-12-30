@@ -54,6 +54,7 @@
 
 #include "asset_browser.h"
 #include "check.h"
+#include "elided_label.h"
 #include "export_dialog.h"
 #include "file_cache.h"
 #include "gallery.h"
@@ -829,16 +830,16 @@ namespace
         editOptions( window, [sprites]( const OptionsDialog & dialog ) { dialog.findChild<QComboBox *>( "sprites" )->setCurrentIndex( static_cast<int>( sprites ) ); } );
     }
 
-    // Presses a button that asks for a folder. Returns whether the folder was accepted without a message.
-    bool chooseFolder( const OptionsDialog & dialog, const QString & button, const QString & folder )
+    // Presses a button that asks for a file or folder. Returns whether it was accepted without a message.
+    bool choosePath( const OptionsDialog & dialog, const QString & button, const QString & path )
     {
-        const QString dir = QDir::cleanPath( folder ); // the file dialog does not accept a separator at the end
+        const QString dir = QDir::cleanPath( path ); // the file dialog does not accept a separator at the end
         bool isAccepted = true;
         QTimer timer;
         QObject::connect( &timer, &QTimer::timeout, &dialog, [&]() {
             QWidget * modal = QApplication::activeModalWidget();
             if ( auto * files = qobject_cast<QFileDialog *>( modal ) ) {
-                files->setDirectory( dir );
+                files->setDirectory( QFileInfo( dir ).isDir() ? dir : QFileInfo( dir ).path() );
                 files->selectFile( dir );
                 QMetaObject::invokeMethod( files, "accept" );
             }
@@ -862,12 +863,13 @@ namespace
         options.pauseMs = 1300;
         options.playsSelected = false;
         options.playsNextMusic = true;
+        options.soundFont = "C:/s.sf2";
         options.background = QColor( 10, 20, 30 );
         options.fitsPictures = true;
         options.save();
         const Options loaded = Options::load();
         CHECK( loaded.fheroes2Folder == options.fheroes2Folder && loaded.sprites == options.sprites && loaded.animationSpeed == 50 && !loaded.repeatsAnimations );
-        CHECK( !loaded.playsSelected && loaded.playsNextMusic );
+        CHECK( !loaded.playsSelected && loaded.playsNextMusic && loaded.soundFont == options.soundFont );
         CHECK( loaded.pauseMs == 1300 && loaded.background == options.background && loaded.fitsPictures );
 
         // Damaged settings.
@@ -901,6 +903,35 @@ namespace
             },
             QDialogButtonBox::Cancel );
         CHECK( Options::load().animationSpeed == 100 );
+
+        // The size is remembered, also after canceling, but the dialog always opens in the middle of the window.
+        const auto isCentered = [&window]( const OptionsDialog & dialog ) {
+            const QPoint distance = dialog.frameGeometry().center() - window.frameGeometry().center();
+            return distance.manhattanLength() < 60; // the frame is not known exactly
+        };
+        editOptions(
+            window,
+            [&]( OptionsDialog & dialog ) {
+                CHECK( isCentered( dialog ) );
+                dialog.move( window.pos() );
+                dialog.resize( 600, 400 );
+            },
+            QDialogButtonBox::Cancel );
+        editOptions( window, [&]( OptionsDialog & dialog ) {
+            CHECK( dialog.size() == QSize( 600, 400 ) && isCentered( dialog ) );
+            // Paths that are too long lose their middle.
+            dialog.findChild<QListWidget *>()->setCurrentRow( 2 );
+            QApplication::processEvents();
+            auto * found = dialog.findChild<ElidedLabel *>( "soundFontFound" );
+            CHECK( dialog.grab().save( "test_app_images/options_small.png" ) );
+            CHECK( found->text().endsWith( "fheroes2.sf3" ) );
+            found->setText( "C:/" + QString( 300, 'x' ) + "/fheroes2.sf3" );
+            CHECK( found->shownText().startsWith( "C:/" ) && found->shownText().endsWith( "fheroes2.sf3" ) && found->shownText().size() < 200 );
+            CHECK( dialog.size() == QSize( 600, 400 ) );
+            found->setText( "C:/short" );
+            CHECK( found->shownText() == "C:/short" );
+            dialog.resize( 780, 380 );
+        } );
 
         // Without repeating, an attack stays at its end. Selecting the next animation or a click plays again.
         auto * play = view->findChild<QToolButton *>();
@@ -973,9 +1004,9 @@ namespace
         const QString title = window.windowTitle();
         editOptions( window, [&]( const OptionsDialog & dialog ) {
             CHECK( QDir( dialog.findChild<QLineEdit *>( "gameFolder" )->text() ) == QDir( gameDir ) );
-            CHECK( !chooseFolder( dialog, "chooseGameFolder", FHEROES2_DIR ) );
-            CHECK( chooseFolder( dialog, "chooseGameFolder", gameDir ) );
-            CHECK( chooseFolder( dialog, "chooseFheroes2Folder", FHEROES2_DIR ) );
+            CHECK( !choosePath( dialog, "chooseGameFolder", FHEROES2_DIR ) );
+            CHECK( choosePath( dialog, "chooseGameFolder", gameDir ) );
+            CHECK( choosePath( dialog, "chooseFheroes2Folder", FHEROES2_DIR ) );
         } );
         CHECK( window.windowTitle() == title && window.units()->isVisible() );
         CHECK( Options::load().fheroes2Folder == QDir::cleanPath( FHEROES2_DIR ) );
@@ -992,7 +1023,7 @@ namespace
         const auto choose = [&]( const QString & dir ) {
             bool isAccepted = false;
             editOptions( window, [&]( const OptionsDialog & dialog ) {
-                isAccepted = chooseFolder( dialog, "chooseFheroes2Folder", dir );
+                isAccepted = choosePath( dialog, "chooseFheroes2Folder", dir );
                 CHECK( dialog.findChild<QRadioButton *>( "fheroes2Chosen" )->isChecked() );
             } );
             return isAccepted;
@@ -1222,6 +1253,54 @@ namespace
         CHECK( music->isPlaying() );
     }
 
+    // With a SoundFont, SDL_mixer plays MIDI itself, so the dummy driver of the tests keeps it silent.
+    void testSoundFont( MainWindow & window )
+    {
+        const QString standard = QDir::cleanPath( QString( FHEROES2_DIR ) + "/files/soundfonts/fheroes2.sf3" );
+        QTreeWidgetItem * group = findItem( window.music()->tree(), "MIDI, The Succession Wars" );
+        CHECK( group != nullptr );
+        if ( group == nullptr ) {
+            return;
+        }
+        window.music()->tree()->setCurrentItem( group->child( 0 ) );
+        MediaView * music = window.music()->view();
+        CHECK( music->isPlaying() );
+        wait( 400 );
+        CHECK( music->isPlaying() && music->position() > 0.3 );
+
+        // Continues after a pause.
+        music->setPlaying( false );
+        const double paused = music->position();
+        music->setPlaying( true );
+        CHECK( music->isPlaying() && music->position() >= paused );
+
+        // Another one is used at once, from the start.
+        const QTemporaryDir dir( "test_app_soundfont_XXXXXX" );
+        const QString other = QFileInfo( dir.path() ).absoluteFilePath() + QString::fromUtf8( "/P\xc5\x99\xc3\xadklad.sf3" );
+        CHECK( QFile::copy( standard, other ) );
+        editOptions( window, [&]( const OptionsDialog & dialog ) {
+            CHECK( QDir::fromNativeSeparators( dialog.findChild<QLabel *>( "soundFontFound" )->text() ) == standard );
+            CHECK( dialog.findChild<QRadioButton *>( "soundFontAutomatic" )->isChecked() );
+            CHECK( !choosePath( dialog, "chooseSoundFont", QString( FHEROES2_DIR ) + "/files/soundfonts/README.txt" ) );
+            CHECK( dialog.findChild<QRadioButton *>( "soundFontAutomatic" )->isChecked() );
+            CHECK( choosePath( dialog, "chooseSoundFont", other ) );
+            CHECK( dialog.findChild<QRadioButton *>( "soundFontChosen" )->isChecked() );
+        } );
+        CHECK( Options::load().soundFont == other );
+        CHECK( music->isPlaying() && music->position() < paused );
+        wait( 200 );
+        CHECK( music->isPlaying() );
+
+        // Other options leave the music alone.
+        const double before = music->position();
+        editOptions( window, []( const OptionsDialog & ) {} );
+        CHECK( music->isPlaying() && music->position() >= before );
+
+        editOptions( window, []( const OptionsDialog & dialog ) { dialog.findChild<QRadioButton *>( "soundFontAutomatic" )->setChecked( true ); } );
+        CHECK( Options::load().soundFont.isEmpty() && music->isPlaying() );
+        music->setPlaying( false );
+    }
+
     void testMedia( MainWindow & window )
     {
         auto * tabs = window.findChild<QTabWidget *>();
@@ -1238,7 +1317,7 @@ namespace
         exportTo( window.sounds(), path );
         CHECK( QFile::exists( path + "/sound-phoeattk.wav" ) );
 
-        // Changing the tab ends the noise. No MIDI here, because Windows would really play it.
+        // Changing the tab ends the noise.
         tabs->setCurrentWidget( window.music() );
         CHECK( !sound->isPlaying() );
         capture( window, "music" );
@@ -1256,6 +1335,7 @@ namespace
             capture( window, "track" );
             testPlaylist( window, recorded );
         }
+        testSoundFont( window );
 
         tabs->setCurrentWidget( window.videos() );
         capture( window, "videos" );

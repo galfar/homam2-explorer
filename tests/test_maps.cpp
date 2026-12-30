@@ -180,6 +180,14 @@ namespace
         fs::copy_file( fs::path( MAPS_DIR ) / "Lost_Temple.fh2m", installed / "MAPS" / "Lost_Temple.fh2m" );
         CHECK( h2::isFheroes2Dir( installed ) );
         CHECK( h2::fheroes2Dirs( installed ).front() == installed && !has( h2::fheroes2Dirs( installed ), source ) );
+        // Its SoundFont, or none if there is only something else.
+        const fs::path soundFont = h2::findSoundFont( { root, source } );
+        CHECK( soundFont.filename() == "fheroes2.sf3" && h2::isSoundFont( soundFont ) );
+        fs::create_directories( installed / "files" / "soundfonts" );
+        std::ofstream( installed / "files" / "soundfonts" / "a.sf2" ) << "RIFF";
+        CHECK( h2::findSoundFont( { installed } ).empty() && !h2::isSoundFont( installed ) && !h2::isSoundFont( {} ) );
+        fs::copy_file( soundFont, installed / "files" / "soundfonts" / "b.sf2" );
+        CHECK( h2::findSoundFont( { installed, source } ).filename() == "b.sf2" );
         // A folder that is gone does not count.
         CHECK( has( h2::fheroes2Dirs( root / "gone" ), source ) );
 

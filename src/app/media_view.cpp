@@ -115,6 +115,24 @@ void MediaView::clear()
     showPosition();
 }
 
+void MediaView::setSoundFont( const std::filesystem::path & file )
+{
+    if ( file == _soundFont ) {
+        return;
+    }
+    _soundFont = file;
+    const bool wasPlaying = _playing;
+    if ( _isMusic && _musicPlayer.isMidi() ) {
+        stop();
+        _start = 0;
+        showPosition();
+    }
+    _musicPlayer.setSoundFont( file );
+    if ( wasPlaying ) {
+        setPlaying( true ); // does nothing if it still plays
+    }
+}
+
 void MediaView::open( const h2::MediaFile & file )
 {
     clear();

@@ -29,6 +29,7 @@ struct Options
 
     bool playsSelected = true; // sounds, music and videos
     bool playsNextMusic = false; // when a piece of music ends
+    QString soundFont; // for MIDI, empty: found automatically
 
     QColor background; // behind single pictures, a checkerboard if invalid
     bool fitsPictures = false;
@@ -47,3 +48,6 @@ QString toText( const std::filesystem::path & dir );
 // The first folder with files of fheroes2: the game folder, the chosen one if there is any, or those that are found
 // automatically. Empty if there is none.
 std::filesystem::path findFheroes2( const QString & gameFolder, const QString & chosen );
+
+// The SoundFont in the same folders. Empty if there is none.
+std::filesystem::path findSoundFont( const QString & gameFolder, const QString & chosenFheroes2 );

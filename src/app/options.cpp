@@ -18,6 +18,7 @@ namespace
     constexpr const char * pauseKey = "units/pauseMs";
     constexpr const char * playSelectedKey = "sound/playSelected";
     constexpr const char * playNextKey = "sound/playNextMusic";
+    constexpr const char * soundFontKey = "sound/soundFont";
     constexpr const char * backgroundKey = "display/background";
     constexpr const char * fitKey = "display/fitPictures";
 
@@ -31,6 +32,15 @@ namespace
         bool isNumber = false;
         const int number = settings.value( key ).toInt( &isNumber );
         return isNumber ? std::clamp( number, minimum, maximum ) : standard;
+    }
+
+    std::vector<std::filesystem::path> foldersOf( const QString & gameFolder, const QString & chosenFheroes2 )
+    {
+        std::vector<std::filesystem::path> dirs = h2::fheroes2Dirs( toPath( chosenFheroes2 ) );
+        if ( !gameFolder.isEmpty() ) {
+            dirs.insert( dirs.begin(), toPath( gameFolder ) );
+        }
+        return dirs;
     }
 }
 
@@ -49,6 +59,7 @@ Options Options::load()
 
     options.playsSelected = settings.value( playSelectedKey, options.playsSelected ).toBool();
     options.playsNextMusic = settings.value( playNextKey, options.playsNextMusic ).toBool();
+    options.soundFont = settings.value( soundFontKey ).toString();
 
     // Only the form that save() writes, every other text means the checkerboard.
     if ( const QString color = settings.value( backgroundKey ).toString(); color.startsWith( '#' ) ) {
@@ -68,6 +79,7 @@ void Options::save() const
     settings.setValue( pauseKey, pauseMs );
     settings.setValue( playSelectedKey, playsSelected );
     settings.setValue( playNextKey, playsNextMusic );
+    settings.setValue( soundFontKey, soundFont );
     settings.setValue( backgroundKey, background.isValid() ? background.name() : QString( checkerboard ) );
     settings.setValue( fitKey, fitsPictures );
 }
@@ -89,10 +101,12 @@ QString toText( const std::filesystem::path & dir )
 
 std::filesystem::path findFheroes2( const QString & gameFolder, const QString & chosen )
 {
-    std::vector<std::filesystem::path> dirs = h2::fheroes2Dirs( toPath( chosen ) );
-    if ( !gameFolder.isEmpty() ) {
-        dirs.insert( dirs.begin(), toPath( gameFolder ) );
-    }
+    const std::vector<std::filesystem::path> dirs = foldersOf( gameFolder, chosen );
     const auto found = std::find_if( dirs.begin(), dirs.end(), h2::isFheroes2Dir );
     return found == dirs.end() ? std::filesystem::path{} : *found;
+}
+
+std::filesystem::path findSoundFont( const QString & gameFolder, const QString & chosenFheroes2 )
+{
+    return h2::findSoundFont( foldersOf( gameFolder, chosenFheroes2 ) );
 }

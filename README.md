@@ -74,8 +74,8 @@ ctest --preset unix
 
 Start `h2explorer` and choose the game folder, the one that contains `DATA`. It is remembered for the next start.
 Settings are stored in `%APPDATA%\galfar.github.io\HoMaM2 Explorer.ini` on Windows and in
-`~/.config/galfar.github.io/HoMaM2 Explorer.conf` on Linux. The group `window` has the size and place of the window, the selected
-tab and the widths of the lists. Delete it to get the default layout back.
+`~/.config/galfar.github.io/HoMaM2 Explorer.conf` on Linux. The group `window` has the size and place of the window, the size
+of the options dialog, the selected tab and the widths of the lists. Delete it to get the default layout back.
 
 If you have fheroes2 too, its maps and those you made with its map editor are included. It is found in the usual places and
 in the game folder. If yours is somewhere else, for example unpacked from a ZIP file, choose it in the options.
@@ -109,10 +109,12 @@ Choose an object from the list to find it on the map, or click on the map to see
 the map editor, so random towns, heroes and monsters are not replaced by real ones. They are only animated at 100% or more.
 
 The Sounds, Music and Videos tabs play what you select, unless you turn that off in the options. There you can also let music
-play as a playlist: when a track ends, the next one in its group starts. Music comes from the `MUSIC` folder, where the GOG release has
-recordings of the CD, and as MIDI from the game archives. MIDI can only play from the beginning, and outside of Windows and
-macOS it needs a sound font that SDL_mixer can find. Videos come from the `DATA` and `ANIM` folders and from `homm2.gog`,
-the CD image of the GOG release. "Small versions" are what the game showed on slow computers.
+play as a playlist: when a track ends, the next one in its group starts. Music comes from the `MUSIC` folder, where the GOG
+release has recordings of the CD, and as MIDI from the game archives. MIDI can only play from the beginning. It needs a
+SoundFont, a file with the sounds of the instruments. The one of fheroes2 is used if it is installed, and you can choose
+another one in the options. Without any, Windows plays MIDI itself, and other systems use the SoundFont that SDL_mixer finds.
+Videos come from the `DATA` and `ANIM` folders and from `homm2.gog`, the CD image of the GOG release. "Small versions" are
+what the game showed on slow computers.
 
 ## Using h2x
 

@@ -345,6 +345,7 @@ bool MainWindow::openGameFolder( const QString & dir )
         _store = std::move( contents.store );
         _openedFolder = QFileInfo( dir ).absoluteFilePath();
         applyUnitOptions();
+        applySoundOptions();
     }
     catch ( const std::exception & exception ) {
         const QString reason = QString::fromStdString( exception.what() );
@@ -431,7 +432,6 @@ void MainWindow::applyOptions( const Options & options )
     _options.save();
 
     applyBackground();
-    applySoundOptions();
     if ( options.fitsPictures != old.fitsPictures ) {
         // Otherwise the buttons in the tabs stay as they are.
         applyFitting();
@@ -446,6 +446,7 @@ void MainWindow::applyOptions( const Options & options )
         listMapsAgain();
     }
     applyUnitOptions();
+    applySoundOptions();
 }
 
 void MainWindow::applyBackground()
@@ -477,6 +478,12 @@ void MainWindow::applySoundOptions()
         browser->view()->setAutoPlay( _options.playsSelected );
     }
     _music->setPlaylist( _options.playsNextMusic );
+
+    std::filesystem::path soundFont = toPath( _options.soundFont );
+    if ( !h2::isSoundFont( soundFont ) ) {
+        soundFont = findSoundFont( _openedFolder, _options.fheroes2Folder );
+    }
+    _music->view()->setSoundFont( soundFont );
 }
 
 void MainWindow::listMapsAgain()

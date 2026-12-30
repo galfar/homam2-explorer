@@ -14,6 +14,13 @@ namespace h2
     // Whether a folder has maps in the format of fheroes2, or its images. On macOS it can also be the application.
     bool isFheroes2Dir( const std::filesystem::path & dir );
 
+    // The SoundFont that fheroes2 plays the music of the game with, from the first of these folders that has one.
+    // Empty if there is none.
+    std::filesystem::path findSoundFont( const std::vector<std::filesystem::path> & fheroes2Dirs );
+
+    // Whether a file is a SoundFont, also one with compressed samples (SF3). Only looks at its beginning.
+    bool isSoundFont( const std::filesystem::path & file );
+
     // Whether a folder has the main archive of the game. The scripts of fheroes2 copy it to one of the folders above.
     bool isGameDir( const std::filesystem::path & dir );
 }

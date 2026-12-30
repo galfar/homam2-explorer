@@ -1,5 +1,6 @@
 #pragma once
 
+#include <filesystem>
 #include <memory>
 #include <optional>
 
@@ -32,6 +33,9 @@ public:
     {
         _autoPlay = autoPlay;
     }
+
+    // For MIDI, empty for the default. MIDI that is playing starts again with it.
+    void setSoundFont( const std::filesystem::path & file );
 
     // Starts to play if the user wants that. Shows errors instead of throwing them.
     void open( const h2::MediaFile & file );
@@ -76,6 +80,7 @@ private:
     std::optional<h2::Sound> _sound; // of a sound file
     std::unique_ptr<h2::Video> _video;
     bool _isMusic = false;
+    std::filesystem::path _soundFont;
     bool _canSeek = false;
     int _shownFrame = -1;
 

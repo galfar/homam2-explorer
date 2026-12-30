@@ -1,5 +1,6 @@
 #include "options_dialog.h"
 
+#include <algorithm>
 #include <initializer_list>
 
 #include <QCheckBox>
@@ -19,14 +20,19 @@
 #include <QPixmap>
 #include <QPushButton>
 #include <QRadioButton>
+#include <QScreen>
+#include <QSettings>
+#include <QShowEvent>
 #include <QSlider>
 #include <QStackedWidget>
 #include <QVBoxLayout>
 
+#include "elided_label.h"
 #include "h2core/fheroes2_folder.h"
 
 namespace
 {
+    constexpr const char * sizeKey = "window/optionsSize";
     constexpr int speedStep = 5; // in percent, the slider counts these
 
     // A form that keeps its rows at the top.
@@ -57,7 +63,7 @@ OptionsDialog::OptionsDialog( const Options & options, QWidget * parent )
     , _gameFolder( new QLineEdit )
     , _fheroes2Automatic( new QRadioButton( tr( "&Automatic" ) ) )
     , _fheroes2Chosen( new QRadioButton( tr( "O&ther" ) ) )
-    , _fheroes2Found( new QLabel )
+    , _fheroes2Found( new ElidedLabel )
     , _fheroes2Folder( new QLineEdit )
     , _sprites( new QComboBox )
     , _speed( new QSlider( Qt::Horizontal ) )
@@ -66,12 +72,17 @@ OptionsDialog::OptionsDialog( const Options & options, QWidget * parent )
     , _pause( new QDoubleSpinBox )
     , _playSelected( new QCheckBox( tr( "&Play sounds, music and videos when selected" ) ) )
     , _playNext( new QCheckBox( tr( "Play &music as a playlist" ) ) )
+    , _soundFontAutomatic( new QRadioButton( tr( "&Automatic" ) ) )
+    , _soundFontChosen( new QRadioButton( tr( "O&ther" ) ) )
+    , _soundFontFound( new ElidedLabel )
+    , _soundFont( new QLineEdit )
     , _background( new QComboBox )
     , _colorButton( new QPushButton( tr( "&Color…" ) ) )
     , _fit( new QCheckBox( tr( "&Fit pictures into the view" ) ) )
 {
     setWindowTitle( tr( "Options" ) );
-    resize( 640, 360 );
+    const QSize size = QSettings().value( sizeKey ).toSize();
+    resize( ( size.isValid() ? size : QSize( 780, 380 ) ).boundedTo( screen()->availableSize() ) );
 
     addPage( tr( "Game data" ), createDataPage() );
     addPage( tr( "Units" ), createUnitsPage() );
@@ -130,8 +141,9 @@ QWidget * OptionsDialog::createDataPage()
             chooseFheroes2Folder();
         }
     } );
-    // A long path must not make the dialog wider.
-    _fheroes2Found->setSizePolicy( QSizePolicy::Ignored, QSizePolicy::Preferred );
+    _fheroes2Found->setObjectName( "fheroes2Found" );
+    // The SoundFont can come from there.
+    connect( _fheroes2Chosen, &QRadioButton::toggled, this, &OptionsDialog::updateFolders );
     QHBoxLayout * automatic = inOneRow( { _fheroes2Automatic, _fheroes2Found } );
     automatic->setStretch( 1, 1 );
     form->addRow( tr( "fheroes2 folder" ), automatic );
@@ -194,6 +206,27 @@ QWidget * OptionsDialog::createSoundPage()
     auto * hint = new QLabel( tr( "When a piece of music ends, the next one in its group starts. \"Repeat\" in the Music tab repeats a single one instead." ) );
     hint->setWordWrap( true );
     form->addRow( hint );
+
+    _soundFontAutomatic->setObjectName( "soundFontAutomatic" );
+    _soundFontChosen->setObjectName( "soundFontChosen" );
+    _soundFontFound->setObjectName( "soundFontFound" );
+    _soundFont->setReadOnly( true );
+    auto * choose = new QPushButton( tr( "C&hoose…" ) );
+    choose->setObjectName( "chooseSoundFont" );
+    connect( choose, &QPushButton::clicked, this, &OptionsDialog::chooseSoundFont );
+    connect( _soundFontChosen, &QRadioButton::clicked, this, [this]() {
+        if ( _soundFontFile.isEmpty() ) {
+            chooseSoundFont();
+        }
+    } );
+    QHBoxLayout * automatic = inOneRow( { _soundFontAutomatic, _soundFontFound } );
+    automatic->setStretch( 1, 1 );
+    form->addRow( tr( "SoundFont for MIDI" ), automatic );
+    form->addRow( QString{}, inOneRow( { _soundFontChosen, _soundFont, choose } ) );
+
+    auto * fontHint = new QLabel( tr( "It has the instruments that MIDI music is played with. The one of fheroes2 is made for this game." ) );
+    fontHint->setWordWrap( true );
+    form->addRow( QString{}, fontHint );
     return page;
 }
 
@@ -231,6 +264,8 @@ void OptionsDialog::setOptions( const Options & options )
     _pause->setValue( options.pauseMs / 1000.0 );
     _playSelected->setChecked( options.playsSelected );
     _playNext->setChecked( options.playsNextMusic );
+    _soundFontFile = options.soundFont;
+    ( _soundFontFile.isEmpty() ? _soundFontAutomatic : _soundFontChosen )->setChecked( true );
     _color = options.background.isValid() ? options.background : QColor( Qt::gray );
     _background->setCurrentIndex( options.background.isValid() ? 1 : 0 );
     _fit->setChecked( options.fitsPictures );
@@ -249,6 +284,7 @@ Options OptionsDialog::options() const
     options.pauseMs = qRound( _pause->value() * 1000 );
     options.playsSelected = _playSelected->isChecked();
     options.playsNextMusic = _playNext->isChecked();
+    options.soundFont = _soundFontChosen->isChecked() ? _soundFontFile : QString{};
     options.background = _background->currentIndex() == 0 ? QColor{} : _color;
     options.fitsPictures = _fit->isChecked();
     return options;
@@ -260,6 +296,28 @@ void OptionsDialog::restoreDefaults()
     Options options;
     options.gameFolder = _gameDir;
     setOptions( options );
+}
+
+void OptionsDialog::done( const int result )
+{
+    QSettings().setValue( sizeKey, size() );
+    QDialog::done( result );
+}
+
+// Windows would choose the place itself.
+void OptionsDialog::showEvent( QShowEvent * event )
+{
+    QDialog::showEvent( event );
+    if ( event->spontaneous() || parentWidget() == nullptr ) {
+        return;
+    }
+    const QWidget * parent = parentWidget()->window();
+    const QRect space = parent->screen()->availableGeometry();
+    QRect place( QPoint{}, frameGeometry().size() );
+    place.moveCenter( parent->frameGeometry().center() );
+    // The parent can be partly outside of the screen.
+    move( std::max( space.left(), std::min( place.left(), space.right() + 1 - place.width() ) ),
+          std::max( space.top(), std::min( place.top(), space.bottom() + 1 - place.height() ) ) );
 }
 
 void OptionsDialog::apply()
@@ -304,6 +362,24 @@ void OptionsDialog::chooseFheroes2Folder()
     updateFolders();
 }
 
+void OptionsDialog::chooseSoundFont()
+{
+    const QString file = QFileDialog::getOpenFileName( this, tr( "Choose a SoundFont" ), _soundFontFile, tr( "SoundFonts (*.sf2 *.sf3);;All files (*)" ) );
+    if ( !file.isEmpty() ) {
+        if ( h2::isSoundFont( toPath( file ) ) ) {
+            _soundFontFile = file;
+            _soundFontChosen->setChecked( true );
+        }
+        else {
+            QMessageBox::warning( this, tr( "Not a SoundFont" ), tr( "%1 is not a SoundFont." ).arg( QDir::toNativeSeparators( file ) ) );
+        }
+    }
+    if ( _soundFontFile.isEmpty() ) {
+        _soundFontAutomatic->setChecked( true );
+    }
+    updateFolders();
+}
+
 void OptionsDialog::chooseColor()
 {
     if ( const QColor color = QColorDialog::getColor( _color, this, tr( "Background" ) ); color.isValid() ) {
@@ -319,6 +395,16 @@ void OptionsDialog::updateFolders()
     const std::filesystem::path found = findFheroes2( _gameDir, {} );
     _fheroes2Found->setText( found.empty() ? tr( "(not found)" ) : toText( found ) );
     _fheroes2Found->setToolTip( _fheroes2Found->text() );
+
+    _soundFont->setText( QDir::toNativeSeparators( _soundFontFile ) );
+#if defined( Q_OS_WIN )
+    const QString standard = tr( "(not found, Windows plays the music)" );
+#else
+    const QString standard = tr( "(not found, uses the one of the system)" );
+#endif
+    const std::filesystem::path soundFont = findSoundFont( _gameDir, _fheroes2Chosen->isChecked() ? _fheroes2Dir : QString{} );
+    _soundFontFound->setText( soundFont.empty() ? standard : toText( soundFont ) );
+    _soundFontFound->setToolTip( _soundFontFound->text() );
 }
 
 void OptionsDialog::updateControls()

@@ -1,8 +1,12 @@
 #pragma once
 
+#include <filesystem>
+#include <string>
+
 #include "h2core/media.h"
 
-// Plays one piece of music at a time with SDL_mixer. On Windows, the system plays MIDI. Elsewhere this needs a sound font.
+// Plays one piece of music at a time with SDL_mixer. MIDI needs a SoundFont. Without one, Windows plays it, and SDL_mixer
+// looks for the one of the system elsewhere.
 class MusicPlayer
 {
 public:
@@ -14,6 +18,11 @@ public:
 
     // Stops the previous music.
     void setMusic( h2::Music music );
+
+    // For MIDI, empty for the default. Stops MIDI that is playing, if this changes something.
+    void setSoundFont( const std::filesystem::path & file );
+
+    bool isMidi() const;
 
     // Throws std::runtime_error if that fails. MIDI can only start at the beginning, or where it was paused.
     void play( double startSeconds );
@@ -32,6 +41,7 @@ private:
     void open();
 
     h2::Music _data; // read while the music plays
+    std::string _soundFont; // path in UTF-8
     void * _music = nullptr; // a Mix_Music, which each version of SDL_mixer declares differently
     bool _isDeviceOpen = false;
 };

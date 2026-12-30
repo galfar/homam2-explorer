@@ -1,8 +1,11 @@
 #include "h2core/fheroes2_folder.h"
 
 #include <algorithm>
+#include <array>
 #include <cstdlib>
+#include <fstream>
 #include <string>
+#include <string_view>
 #include <system_error>
 
 #if defined( _WIN32 )
@@ -168,6 +171,35 @@ namespace h2
             }
         }
         return false;
+    }
+
+    fs::path findSoundFont( const std::vector<fs::path> & fheroes2Dirs )
+    {
+        for ( const fs::path & dir : fheroes2Dirs ) {
+            const fs::path contents = contentsOf( dir );
+            for ( const fs::path & folder : { contents / "files" / "soundfonts", contents / "soundfonts" } ) {
+                std::error_code ec;
+                std::vector<fs::path> files;
+                for ( fs::directory_iterator it( folder, ec ), end; !ec && it != end; it.increment( ec ) ) {
+                    if ( isSoundFont( it->path() ) ) {
+                        files.push_back( it->path() );
+                    }
+                }
+                if ( !files.empty() ) {
+                    return *std::min_element( files.begin(), files.end() );
+                }
+            }
+        }
+        return {};
+    }
+
+    bool isSoundFont( const fs::path & file )
+    {
+        std::array<char, 12> start{};
+        std::ifstream stream( file, std::ios::binary );
+        stream.read( start.data(), start.size() );
+        const std::string_view text( start.data(), start.size() );
+        return stream && text.substr( 0, 4 ) == "RIFF" && text.substr( 8 ) == "sfbk";
     }
 
     bool isGameDir( const fs::path & dir )

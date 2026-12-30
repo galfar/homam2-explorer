@@ -293,6 +293,10 @@ and spells' sounds and of music come from fheroes2's tables. Videos have none, s
 When a file ends, `MediaView` tells `MediaBrowser`, which selects the next one if music plays as a playlist.
 The audio device is freed when a tab is hidden, because some systems let only one player have it.
 
+- **MIDI needs a SoundFont**: the one from the options, else `files/soundfonts` of an installed fheroes2, which has just the
+  instruments of this game. FluidSynth plays it, a library that SDL_mixer uses on all systems. Without a SoundFont, SDL_mixer
+  lets Windows play MIDI and tries its default file elsewhere. It reports no error if a SoundFont is damaged, there is just no
+  sound, so `h2::isSoundFont()` looks at the file first.
 - **vcpkg's SDL2_mixer cannot play MIDI, MP3 or FLAC.** `cmake/vcpkg-ports` has a copy of the port that can. Update it
   together with the `builtin-baseline`.
 - **libsmacker trusts its input.** It ends the program or writes past its buffers if sizes in a file are wrong, so `h2::Video`
@@ -357,7 +361,7 @@ Notes on the AppImage, which `packaging/linux/build-appimage.sh` makes with `lin
   CI runs the test of the app with this one too.
 - The Wayland plugins of Qt are added explicitly.
 - `libjack` is added too. `linuxdeploy` leaves it out because most systems have it, but FluidSynth does not load without it.
-- MIDI uses the included sound font TimGM6mb, unless `SDL_SOUNDFONTS` is set.
+- MIDI uses the included sound font TimGM6mb, unless `SDL_SOUNDFONTS` is set. The one of an installed fheroes2 or the options comes first.
 - With `h2x` as the first argument it starts the command line program.
 - The three bytes that mark a file as an AppImage are removed at the end. AppImageLauncher 2.2, the last stable version, takes
   over the start of marked files and fails with the current runtime. The old runtime would work with it, but needs
