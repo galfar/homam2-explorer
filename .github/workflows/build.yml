@@ -176,6 +176,8 @@ jobs:
         with:
           path: release
           merge-multiple: true
+          # The ZIP files are the packages themselves.
+          skip-decompress: true
 
       - name: Add the source code and checksums
         run: |
