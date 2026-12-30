@@ -27,6 +27,12 @@ public:
     explicit MediaView( QWidget * parent = nullptr );
     ~MediaView() override;
 
+    // Whether to play what is opened.
+    void setAutoPlay( bool autoPlay )
+    {
+        _autoPlay = autoPlay;
+    }
+
     // Starts to play if the user wants that. Shows errors instead of throwing them.
     void open( const h2::MediaFile & file );
 
@@ -52,6 +58,10 @@ public:
     void setPlaying( bool playing );
     void seek( double seconds );
 
+signals:
+    // Played to the end, and does not repeat.
+    void finished();
+
 protected:
     void hideEvent( QHideEvent * event ) override;
 
@@ -72,6 +82,7 @@ private:
     double _length = 0; // 0 if unknown
     double _start = 0; // the position when the clock was started
     bool _playing = false;
+    bool _autoPlay = true;
     QElapsedTimer _clock;
     QTimer _timer;
     SoundPlayer _soundPlayer;
@@ -84,6 +95,5 @@ private:
     QSlider * _slider;
     QLabel * _time;
     QCheckBox * _repeat;
-    QCheckBox * _autoPlay;
     QFormLayout * _details;
 };

@@ -19,6 +19,12 @@ public:
     // The cache must outlive the browser or the next call.
     void setContents( FileCache * cache, std::vector<h2::MediaGroup> catalog );
 
+    // Whether the next file of the group plays when one ends.
+    void setPlaylist( bool isPlaylist )
+    {
+        _isPlaylist = isPlaylist;
+    }
+
     void exportSelection() override;
 
     MediaView * view() const
@@ -32,8 +38,10 @@ protected:
 private:
     MediaBrowser( MediaView * view, QWidget * parent );
 
+    void playNext();
     const h2::MediaFile & fileOf( const QTreeWidgetItem * item ) const;
 
+    bool _isPlaylist = false;
     FileCache * _cache = nullptr;
     std::vector<h2::MediaGroup> _catalog;
     MediaView * _view;

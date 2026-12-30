@@ -78,8 +78,10 @@ Settings are stored in `%APPDATA%\galfar.github.io\HoMaM2 Explorer.ini` on Windo
 tab and the widths of the lists. Delete it to get the default layout back.
 
 If you have fheroes2 too, its maps and those you made with its map editor are included. It is found in the usual places and
-in the game folder. If yours is somewhere else, for example unpacked from a ZIP file, choose it with "fheroes2 folder" in the
-File menu.
+in the game folder. If yours is somewhere else, for example unpacked from a ZIP file, choose it in the options.
+
+"Options…" in the File menu has the folders of the game and fheroes2, the speed of the unit animations, how sounds and music
+play, and the background of the pictures. "Apply" shows the effect while the dialog stays open.
 
 If something goes wrong, look into the log file. It is `%LOCALAPPDATA%\galfar.github.io\HoMaM2 Explorer\h2explorer.log` on
 Windows and `~/.local/share/galfar.github.io/HoMaM2 Explorer/h2explorer.log` on Linux.
@@ -95,7 +97,7 @@ Ctrl+E or a right click in the tree exports the selection, the last export folde
 
 The Units tab plays a unit's animations. "Actions" are what you see in battle, "Stored animations" are the pieces
 they are made of in the game files. fheroes2 corrects some mistakes in the original sprites and animations,
-and the list at the top right switches between both versions.
+and the options switch between both versions. If fheroes2 is installed, the corrected one is shown.
 
 The Map objects tab shows everything the map editor of fheroes2 can place, including objects fheroes2 has added.
 
@@ -106,7 +108,8 @@ played, and the maps of fheroes2 if it is installed.
 Choose an object from the list to find it on the map, or click on the map to see what is there. Maps look as they do in
 the map editor, so random towns, heroes and monsters are not replaced by real ones. They are only animated at 100% or more.
 
-The Sounds, Music and Videos tabs play what you select. Music comes from the `MUSIC` folder, where the GOG release has
+The Sounds, Music and Videos tabs play what you select, unless you turn that off in the options. There you can also let music
+play as a playlist: when a track ends, the next one in its group starts. Music comes from the `MUSIC` folder, where the GOG release has
 recordings of the CD, and as MIDI from the game archives. MIDI can only play from the beginning, and outside of Windows and
 macOS it needs a sound font that SDL_mixer can find. Videos come from the `DATA` and `ANIM` folders and from `homm2.gog`,
 the CD image of the GOG release. "Small versions" are what the game showed on slow computers.

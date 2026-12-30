@@ -16,6 +16,11 @@ public:
     // The store must outlive the browser or the next call.
     void setStore( ImageStore * store );
 
+    UnitView * view() const
+    {
+        return _view;
+    }
+
     void exportSelection() override;
 
 protected:

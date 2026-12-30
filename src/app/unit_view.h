@@ -13,7 +13,6 @@
 #include "sound_player.h"
 
 class ImageView;
-class QComboBox;
 class QGridLayout;
 class QLabel;
 class QListWidget;
@@ -34,8 +33,15 @@ public:
     // Units come from h2::units() and live forever.
     void setUnit( const h2::Unit & unit );
 
-    // Which version of the sprites and animations is shown. Kept when another unit is selected.
+    // Which version of the sprites and animations to show. If the corrected ones are not available, the original ones are used.
+    void setVariant( h2::Variant variant );
+
+    // The version that is really shown.
     h2::Variant variant() const;
+
+    // The speed is in percent. Animations that do not end as they begin, such as attacks, can stay at their last frame, or start
+    // again after a pause.
+    void setAnimation( int speed, bool repeats, int pauseMs );
 
     ImageView * imageView() const
     {
@@ -56,6 +62,7 @@ private:
     void step();
     void setPlaying( bool playing );
     void updateTimer();
+    bool isAtEnd() const; // of an animation that does not loop
     void playSound( const std::string & file );
     QPoint framePosition( const h2::Sequence & sequence, size_t number ) const;
     const Frame * frame( const h2::Sequence & sequence, size_t number ) const;
@@ -68,10 +75,15 @@ private:
     QString _chosen; // list entry the user picked last, units without it show the first animation instead
     QTimer _timer;
     bool _playing = true;
+    bool _hasEnded = false; // stopped by itself, so the next animation plays again
+    int _speed = 100;
+    bool _repeats = true;
+    int _pauseMs = 700;
+    h2::Variant _variant = h2::Variant::Original;
+    QString _variantProblem; // why the corrected version is not available, otherwise empty
     SoundPlayer _player;
 
     QLabel * _title;
-    QComboBox * _variant;
     QLabel * _changes;
     ImageView * _image;
     QToolButton * _playButton;

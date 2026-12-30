@@ -4,7 +4,6 @@
 #include <exception>
 #include <utility>
 
-#include <QComboBox>
 #include <QGridLayout>
 #include <QGroupBox>
 #include <QHBoxLayout>
@@ -25,9 +24,6 @@
 
 namespace
 {
-    // How long the last frame stays before a sequence without a smooth transition starts again.
-    constexpr int pauseMs = 700;
-
     QString costText( const h2::Cost & cost )
     {
         QStringList parts = { UnitView::tr( "%1 gold" ).arg( cost.gold ) };
@@ -49,7 +45,6 @@ namespace
 UnitView::UnitView( QWidget * parent )
     : QWidget( parent )
     , _title( new QLabel )
-    , _variant( new QComboBox )
     , _changes( new QLabel )
     , _image( new ImageView )
     , _playButton( new QToolButton )
@@ -64,8 +59,6 @@ UnitView::UnitView( QWidget * parent )
     titleFont.setBold( true );
     _title->setFont( titleFont );
 
-    _variant->addItem( tr( "Original" ), static_cast<int>( h2::Variant::Original ) );
-    _variant->addItem( tr( "Corrected by fheroes2" ), static_cast<int>( h2::Variant::Fheroes2 ) );
     _image->setZoom( 3 );
     // There is often room for a long attack around the unit, but no need to scroll there. Dragging still works.
     _image->setHorizontalScrollBarPolicy( Qt::ScrollBarAlwaysOff );
@@ -82,8 +75,6 @@ UnitView::UnitView( QWidget * parent )
     top->addSpacing( 12 );
     top->addWidget( _changes );
     top->addStretch();
-    top->addWidget( new QLabel( tr( "Sprites" ) ) );
-    top->addWidget( _variant );
 
     auto * controls = new QHBoxLayout;
     controls->addWidget( _playButton );
@@ -114,7 +105,6 @@ UnitView::UnitView( QWidget * parent )
     layout->addLayout( top );
     layout->addLayout( middle, 1 );
 
-    connect( _variant, &QComboBox::currentIndexChanged, this, &UnitView::load );
     // Only what the user selects gets here, loading a unit blocks the signal.
     connect( _list, &QListWidget::currentRowChanged, this, [this]( const int row ) {
         if ( const QListWidgetItem * item = _list->item( row ) ) {
@@ -134,7 +124,29 @@ UnitView::UnitView( QWidget * parent )
 
 h2::Variant UnitView::variant() const
 {
-    return static_cast<h2::Variant>( _variant->currentData().toInt() );
+    return _variantProblem.isEmpty() ? _variant : h2::Variant::Original;
+}
+
+void UnitView::setVariant( const h2::Variant variant )
+{
+    if ( variant != _variant ) {
+        _variant = variant;
+        _variantProblem.clear();
+        load();
+    }
+}
+
+void UnitView::setAnimation( const int speed, const bool repeats, const int pauseMs )
+{
+    _speed = speed;
+    _repeats = repeats;
+    _pauseMs = pauseMs;
+    if ( _hasEnded && _repeats ) {
+        setPlaying( true );
+    }
+    else {
+        updateTimer();
+    }
 }
 
 void UnitView::setStore( ImageStore * store )
@@ -142,6 +154,7 @@ void UnitView::setStore( ImageStore * store )
     _timer.stop();
     _store = store;
     _unit = nullptr;
+    _variantProblem.clear();
 }
 
 void UnitView::setUnit( const h2::Unit & unit )
@@ -160,7 +173,8 @@ void UnitView::load()
 
     _timer.stop();
     _current = nullptr;
-    _changes->clear();
+    _changes->setText( _variantProblem.isEmpty() ? tr( "Original sprites" ) : tr( "Original sprites, the corrected ones are not available" ) );
+    _changes->setToolTip( _variantProblem );
     try {
         loadVariant( variant() );
     }
@@ -172,13 +186,14 @@ void UnitView::load()
         _list->clear();
         _image->setImage( {} );
         _frameInfo->clear();
+        const QString reason = QString::fromStdString( error.what() );
         if ( variant() == h2::Variant::Original ) {
-            _changes->setText( QString::fromStdString( error.what() ) );
+            _changes->setText( reason );
             return;
         }
-        // Go back to what works, otherwise the message would appear again for each unit.
-        QMessageBox::warning( this, tr( "Corrected sprites are not available" ), QString::fromStdString( error.what() ) );
-        _variant->setCurrentIndex( 0 );
+        // Go back to what works, also for the next units.
+        _variantProblem = reason;
+        load();
     }
 }
 
@@ -266,6 +281,9 @@ void UnitView::showSequence( const int row )
         const QSignalBlocker blocker( _position );
         _position->setRange( 0, static_cast<int>( _current->frames.size() ) - 1 );
     }
+    if ( _hasEnded ) {
+        setPlaying( true );
+    }
     showFrame( 0 );
 }
 
@@ -299,8 +317,19 @@ void UnitView::step()
 void UnitView::setPlaying( const bool playing )
 {
     _playing = playing;
+    _hasEnded = false;
     _playButton->setIcon( style()->standardIcon( playing ? QStyle::SP_MediaPause : QStyle::SP_MediaPlay ) );
-    updateTimer();
+    if ( playing && !_repeats && isAtEnd() ) {
+        showFrame( 0 );
+    }
+    else {
+        updateTimer();
+    }
+}
+
+bool UnitView::isAtEnd() const
+{
+    return _current != nullptr && !_current->loops && _position->value() == _position->maximum();
 }
 
 void UnitView::updateTimer()
@@ -309,8 +338,12 @@ void UnitView::updateTimer()
         _timer.stop();
         return;
     }
-    const bool isLast = _position->value() == _position->maximum();
-    _timer.start( isLast && !_current->loops ? pauseMs : _current->frameMs );
+    if ( isAtEnd() && !_repeats ) {
+        setPlaying( false );
+        _hasEnded = true;
+        return;
+    }
+    _timer.start( isAtEnd() ? _pauseMs : std::max( 1, _current->frameMs * 100 / _speed ) );
 }
 
 void UnitView::showEvent( QShowEvent * event )

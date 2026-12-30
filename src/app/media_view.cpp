@@ -51,7 +51,6 @@ MediaView::MediaView( QWidget * parent )
     , _slider( new QSlider( Qt::Horizontal ) )
     , _time( new QLabel )
     , _repeat( new QCheckBox( tr( "Repeat" ) ) )
-    , _autoPlay( new QCheckBox( tr( "Play when selected" ) ) )
     , _details( new QFormLayout )
 {
     QFont titleFont = _title->font();
@@ -60,7 +59,6 @@ MediaView::MediaView( QWidget * parent )
     _title->setFont( titleFont );
     _error->setWordWrap( true );
     _error->hide();
-    _autoPlay->setChecked( true );
     _playButton->setToolTip( tr( "Play or pause" ) );
     _timer.setInterval( updateMs );
     _timer.setTimerType( Qt::PreciseTimer );
@@ -70,7 +68,6 @@ MediaView::MediaView( QWidget * parent )
     controls->addWidget( _slider, 1 );
     controls->addWidget( _time );
     controls->addWidget( _repeat );
-    controls->addWidget( _autoPlay );
 
     auto * left = new QVBoxLayout;
     left->addWidget( _image, 1 );
@@ -131,7 +128,7 @@ void MediaView::open( const h2::MediaFile & file )
     }
     _playButton->setEnabled( true );
     showPosition();
-    if ( _autoPlay->isChecked() && isVisible() ) {
+    if ( _autoPlay && isVisible() ) {
         setPlaying( true );
     }
 }
@@ -269,6 +266,7 @@ void MediaView::step()
         // Ready to start again.
         _start = _video ? _length : 0;
         showPosition();
+        emit finished();
     }
 }
 

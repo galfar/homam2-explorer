@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QColor>
 #include <QGraphicsView>
 #include <QImage>
 
@@ -47,6 +48,9 @@ public:
     // Keeps the largest zoom at which everything is visible, also when the image or the size of the view changes.
     // It is one of the usual steps, so pixels stay even. What is too big for the smallest one still has to be scrolled.
     void setFitting( bool fitting );
+
+    // Behind and around the image, a checkerboard if the color is invalid.
+    void setBackground( const QColor & color );
 
     // The zoom as a scale, for example 0.5 for 50 %.
     double zoomFactor() const;

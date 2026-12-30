@@ -5,6 +5,8 @@
 #include <QElapsedTimer>
 #include <QMainWindow>
 
+#include "options.h"
+
 class AssetBrowser;
 class FileCache;
 class ImageBrowser;
@@ -13,7 +15,6 @@ class MapBrowser;
 class MediaBrowser;
 class QAction;
 class QLabel;
-class QMenu;
 class QProgressBar;
 class QStackedWidget;
 class QTabWidget;
@@ -94,16 +95,22 @@ private:
     void saveLayout() const;
     void restoreLayout();
     void chooseGameFolder();
-    void openAndRemember( const QString & dir );
-    void fillFheroes2Menu();
-    void chooseFheroes2Folder();
-    void setFheroes2Folder( const QString & dir );
+    bool openAndRemember( const QString & dir );
+    void showOptions();
+    void applyOptions( const Options & options );
+    void applyBackground();
+    void applyFitting();
+    void applyUnitOptions();
+    void applySoundOptions();
+    void listMapsAgain();
     void beginProgress( const QString & dir );
     void endProgress();
     void showProgress( const QString & step, int percent );
 
+    Options _options;
     std::unique_ptr<FileCache> _cache;
     std::unique_ptr<ImageStore> _store;
+    QString _openedFolder; // as it was chosen, the store has the path without links and network drives
     QStackedWidget * _pages;
     QWidget * _progressPage;
     QLabel * _progressTitle;
@@ -122,6 +129,6 @@ private:
     ImageBrowser * _tiles;
     QAction * _open;
     QAction * _export;
-    QMenu * _fheroes2Menu;
+    QAction * _showOptions;
     QElapsedTimer _tabTimer; // valid between a click on a tab and the change
 };

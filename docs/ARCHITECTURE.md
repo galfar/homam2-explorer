@@ -163,8 +163,8 @@ fheroes2 alters many sprites after loading, and generates others that exist in n
 animation frames and projectile offsets: the walk cycles of the Swordsman and Golem families use extra frames
 that fheroes2 adds to the sprites, so **its animations and the original sprites must not be mixed**. An explorer should make this visible, so `h2core` has two sources:
 
-- **Original**: AGG bytes, sprite decoder and our own `*FRM.BIN` reader. The default.
-- **As in fheroes2**: `Assets::getImage` and `Bin_Info::GetMonsterInfo`. Offered as a toggle in the Units tab.
+- **Original**: AGG bytes, sprite decoder and our own `*FRM.BIN` reader. The default of `h2x`.
+- **As in fheroes2**: `Assets::getImage` and `Bin_Info::GetMonsterInfo`. Chosen in the options, and the default if fheroes2 is installed.
   Some corrections use fheroes2's own artwork, `resurrection.h2d`, which the build copies next to each program.
 
 ### What depends on the fheroes2 version
@@ -290,6 +290,7 @@ an image (raw sectors of 2352 bytes, ISO 9660) and has all campaign videos, so `
 and spells' sounds and of music come from fheroes2's tables. Videos have none, so theirs are derived from file names.
 
 `MediaView` plays all three. Its clock is the time since playing started. SDL plays sounds, SDL_mixer plays music.
+When a file ends, `MediaView` tells `MediaBrowser`, which selects the next one if music plays as a playlist.
 The audio device is freed when a tab is hidden, because some systems let only one player have it.
 
 - **vcpkg's SDL2_mixer cannot play MIDI, MP3 or FLAC.** `cmake/vcpkg-ports` has a copy of the port that can. Update it

@@ -41,7 +41,12 @@ ImageView::ImageView( QWidget * parent )
     setDragMode( QGraphicsView::ScrollHandDrag );
     setTransformationAnchor( QGraphicsView::AnchorUnderMouse );
     setResizeAnchor( QGraphicsView::AnchorViewCenter );
-    setBackgroundBrush( checkerboard() );
+    setBackground( {} );
+}
+
+void ImageView::setBackground( const QColor & color )
+{
+    setBackgroundBrush( color.isValid() ? QBrush( color ) : checkerboard() );
 }
 
 void ImageView::setImage( const QImage & image )

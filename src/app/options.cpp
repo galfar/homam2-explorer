@@ -1,0 +1,98 @@
+#include "options.h"
+
+#include <algorithm>
+#include <vector>
+
+#include <QDir>
+#include <QSettings>
+
+#include "h2core/fheroes2_folder.h"
+
+namespace
+{
+    constexpr const char * gameKey = "gameFolder";
+    constexpr const char * fheroes2Key = "fheroes2Folder";
+    constexpr const char * spritesKey = "units/sprites";
+    constexpr const char * speedKey = "units/animationSpeed";
+    constexpr const char * repeatKey = "units/repeatAnimations";
+    constexpr const char * pauseKey = "units/pauseMs";
+    constexpr const char * playSelectedKey = "sound/playSelected";
+    constexpr const char * playNextKey = "sound/playNextMusic";
+    constexpr const char * backgroundKey = "display/background";
+    constexpr const char * fitKey = "display/fitPictures";
+
+    constexpr const char * original = "original";
+    constexpr const char * corrected = "corrected";
+    constexpr const char * automatic = "automatic";
+    constexpr const char * checkerboard = "checkerboard";
+
+    int readNumber( const QSettings & settings, const char * key, const int minimum, const int standard, const int maximum )
+    {
+        bool isNumber = false;
+        const int number = settings.value( key ).toInt( &isNumber );
+        return isNumber ? std::clamp( number, minimum, maximum ) : standard;
+    }
+}
+
+Options Options::load()
+{
+    const QSettings settings;
+    Options options;
+    options.gameFolder = settings.value( gameKey ).toString();
+    options.fheroes2Folder = settings.value( fheroes2Key ).toString();
+
+    const QString sprites = settings.value( spritesKey ).toString();
+    options.sprites = sprites == original ? Sprites::Original : sprites == corrected ? Sprites::Corrected : Sprites::Automatic;
+    options.animationSpeed = readNumber( settings, speedKey, minimumSpeed, options.animationSpeed, maximumSpeed );
+    options.repeatsAnimations = settings.value( repeatKey, options.repeatsAnimations ).toBool();
+    options.pauseMs = readNumber( settings, pauseKey, 0, options.pauseMs, maximumPauseMs );
+
+    options.playsSelected = settings.value( playSelectedKey, options.playsSelected ).toBool();
+    options.playsNextMusic = settings.value( playNextKey, options.playsNextMusic ).toBool();
+
+    // Only the form that save() writes, every other text means the checkerboard.
+    if ( const QString color = settings.value( backgroundKey ).toString(); color.startsWith( '#' ) ) {
+        options.background = QColor( color );
+    }
+    options.fitsPictures = settings.value( fitKey, options.fitsPictures ).toBool();
+    return options;
+}
+
+void Options::save() const
+{
+    QSettings settings;
+    settings.setValue( fheroes2Key, fheroes2Folder );
+    settings.setValue( spritesKey, sprites == Sprites::Original ? original : sprites == Sprites::Corrected ? corrected : automatic );
+    settings.setValue( speedKey, animationSpeed );
+    settings.setValue( repeatKey, repeatsAnimations );
+    settings.setValue( pauseKey, pauseMs );
+    settings.setValue( playSelectedKey, playsSelected );
+    settings.setValue( playNextKey, playsNextMusic );
+    settings.setValue( backgroundKey, background.isValid() ? background.name() : QString( checkerboard ) );
+    settings.setValue( fitKey, fitsPictures );
+}
+
+void Options::saveGameFolder( const QString & dir )
+{
+    QSettings().setValue( gameKey, dir );
+}
+
+std::filesystem::path toPath( const QString & dir )
+{
+    return std::filesystem::u8path( dir.toStdString() );
+}
+
+QString toText( const std::filesystem::path & dir )
+{
+    return QDir::toNativeSeparators( QString::fromStdString( dir.u8string() ) );
+}
+
+std::filesystem::path findFheroes2( const QString & gameFolder, const QString & chosen )
+{
+    std::vector<std::filesystem::path> dirs = h2::fheroes2Dirs( toPath( chosen ) );
+    if ( !gameFolder.isEmpty() ) {
+        dirs.insert( dirs.begin(), toPath( gameFolder ) );
+    }
+    const auto found = std::find_if( dirs.begin(), dirs.end(), h2::isFheroes2Dir );
+    return found == dirs.end() ? std::filesystem::path{} : *found;
+}

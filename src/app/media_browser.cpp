@@ -14,7 +14,9 @@ MediaBrowser::MediaBrowser( QWidget * parent )
 MediaBrowser::MediaBrowser( MediaView * view, QWidget * parent )
     : Browser( view, view->imageView(), 260, parent )
     , _view( view )
-{}
+{
+    connect( _view, &MediaView::finished, this, &MediaBrowser::playNext );
+}
 
 void MediaBrowser::setContents( FileCache * cache, std::vector<h2::MediaGroup> catalog )
 {
@@ -65,6 +67,24 @@ void MediaBrowser::showItem( QTreeWidgetItem * item )
     }
     const QString info = tr( "%1, files: %2" ).arg( item->text( 0 ) ).arg( items.size() );
     showGallery( std::move( items ), info );
+}
+
+// Stays in the group, because the others have the same music in another version.
+void MediaBrowser::playNext()
+{
+    const QTreeWidgetItem * item = tree()->currentItem();
+    if ( !_isPlaylist || item == nullptr || item->type() == GroupItem ) {
+        return;
+    }
+    const QTreeWidgetItem * group = item->parent();
+    for ( int i = group->indexOfChild( const_cast<QTreeWidgetItem *>( item ) ) + 1; i < group->childCount(); ++i ) {
+        // The filter hides some.
+        if ( !group->child( i )->isHidden() ) {
+            tree()->setCurrentItem( group->child( i ) );
+            _view->setPlaying( true ); // also if a selected file does not play by itself
+            return;
+        }
+    }
 }
 
 void MediaBrowser::exportSelection()

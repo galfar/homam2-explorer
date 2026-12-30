@@ -39,6 +39,10 @@ add_library(h2app STATIC
   media_view.h
   music_player.cpp
   music_player.h
+  options.cpp
+  options.h
+  options_dialog.cpp
+  options_dialog.h
   problem_log.cpp
   problem_log.h
   property_form.cpp

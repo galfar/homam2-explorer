@@ -11,9 +11,13 @@
 #include <QAction>
 #include <QApplication>
 #include <QBackingStore>
+#include <QCheckBox>
+#include <QColor>
 #include <QComboBox>
 #include <QDebug>
+#include <QDialogButtonBox>
 #include <QDir>
+#include <QDoubleSpinBox>
 #include <QElapsedTimer>
 #include <QEventLoop>
 #include <QFile>
@@ -33,6 +37,8 @@
 #include <QPainter>
 #include <QPixmap>
 #include <QProgressBar>
+#include <QPushButton>
+#include <QRadioButton>
 #include <QRegularExpression>
 #include <QScrollBar>
 #include <QSettings>
@@ -62,6 +68,8 @@
 #include "map_view.h"
 #include "media_browser.h"
 #include "media_view.h"
+#include "options.h"
+#include "options_dialog.h"
 #include "problem_log.h"
 #include "sound_player.h"
 #include "timing.h"
@@ -787,47 +795,210 @@ namespace
         QSettings().remove( "window" );
     }
 
+    // Opens the options dialog and lets 'edit' change something in it, then presses a button.
+    template <typename Function>
+    void editOptions( MainWindow & window, const Function & edit, const QDialogButtonBox::StandardButton button = QDialogButtonBox::Ok )
+    {
+        QAction * action = nullptr;
+        for ( QAction * other : window.findChildren<QAction *>() ) {
+            action = other->menuRole() == QAction::PreferencesRole ? other : action;
+        }
+        CHECK( action != nullptr );
+        if ( action == nullptr ) {
+            return;
+        }
+        bool isEdited = false;
+        QTimer::singleShot( 0, &window, [&]() {
+            auto * dialog = qobject_cast<OptionsDialog *>( QApplication::activeModalWidget() );
+            CHECK( dialog != nullptr );
+            if ( dialog != nullptr ) {
+                edit( *dialog );
+                isEdited = true;
+                dialog->findChild<QDialogButtonBox *>()->button( button )->click();
+                if ( dialog->isVisible() ) {
+                    dialog->reject();
+                }
+            }
+        } );
+        action->trigger();
+        CHECK( isEdited );
+    }
+
+    void setSprites( MainWindow & window, const Options::Sprites sprites )
+    {
+        editOptions( window, [sprites]( const OptionsDialog & dialog ) { dialog.findChild<QComboBox *>( "sprites" )->setCurrentIndex( static_cast<int>( sprites ) ); } );
+    }
+
+    // Presses a button that asks for a folder. Returns whether the folder was accepted without a message.
+    bool chooseFolder( const OptionsDialog & dialog, const QString & button, const QString & folder )
+    {
+        const QString dir = QDir::cleanPath( folder ); // the file dialog does not accept a separator at the end
+        bool isAccepted = true;
+        QTimer timer;
+        QObject::connect( &timer, &QTimer::timeout, &dialog, [&]() {
+            QWidget * modal = QApplication::activeModalWidget();
+            if ( auto * files = qobject_cast<QFileDialog *>( modal ) ) {
+                files->setDirectory( dir );
+                files->selectFile( dir );
+                QMetaObject::invokeMethod( files, "accept" );
+            }
+            else if ( modal != nullptr && modal != &dialog ) {
+                isAccepted = false;
+                modal->close();
+            }
+        } );
+        timer.start( 10 );
+        dialog.findChild<QPushButton *>( button )->click();
+        return isAccepted;
+    }
+
+    void testOptionsSettings()
+    {
+        Options options;
+        options.fheroes2Folder = "C:/f";
+        options.sprites = Options::Sprites::Corrected;
+        options.animationSpeed = 50;
+        options.repeatsAnimations = false;
+        options.pauseMs = 1300;
+        options.playsSelected = false;
+        options.playsNextMusic = true;
+        options.background = QColor( 10, 20, 30 );
+        options.fitsPictures = true;
+        options.save();
+        const Options loaded = Options::load();
+        CHECK( loaded.fheroes2Folder == options.fheroes2Folder && loaded.sprites == options.sprites && loaded.animationSpeed == 50 && !loaded.repeatsAnimations );
+        CHECK( !loaded.playsSelected && loaded.playsNextMusic );
+        CHECK( loaded.pauseMs == 1300 && loaded.background == options.background && loaded.fitsPictures );
+
+        // Damaged settings.
+        QSettings().setValue( "units/animationSpeed", 100000 );
+        QSettings().setValue( "units/pauseMs", "x" );
+        QSettings().setValue( "units/sprites", "x" );
+        QSettings().setValue( "display/background", "#x" );
+        const Options repaired = Options::load();
+        CHECK( repaired.animationSpeed == Options::maximumSpeed && repaired.pauseMs == Options{}.pauseMs );
+        CHECK( repaired.sprites == Options::Sprites::Automatic && !repaired.background.isValid() );
+        QSettings().clear();
+    }
+
+    void testOptions( MainWindow & window, const QString & gameDir )
+    {
+        auto * view = window.units()->view();
+        const auto isCorrected = [view]() { return view->variant() == h2::Variant::Fheroes2; };
+        window.findChild<QTabWidget *>()->setCurrentWidget( window.units() );
+        select( window, window.units(), "Swordsman", "options_before" );
+
+        editOptions(
+            window,
+            []( OptionsDialog & dialog ) {
+                auto * categories = dialog.findChild<QListWidget *>();
+                for ( int i = 0; i < categories->count(); ++i ) {
+                    categories->setCurrentRow( i );
+                    QApplication::processEvents();
+                    CHECK( dialog.grab().save( QString( "test_app_images/options_%1.png" ).arg( i ) ) );
+                }
+                dialog.findChild<QSlider *>( "speed" )->setValue( 200 / 5 );
+            },
+            QDialogButtonBox::Cancel );
+        CHECK( Options::load().animationSpeed == 100 );
+
+        // Without repeating, an attack stays at its end. Selecting the next animation or a click plays again.
+        auto * play = view->findChild<QToolButton *>();
+        auto * position = view->findChild<QSlider *>();
+        const auto waitForEnd = [&]() {
+            QElapsedTimer time;
+            time.start();
+            while ( position->value() < position->maximum() && time.elapsed() < 5000 ) {
+                QApplication::processEvents( QEventLoop::WaitForMoreEvents, 20 );
+            }
+            const qint64 elapsed = time.elapsed();
+            time.start();
+            while ( time.elapsed() < 150 ) {
+                QApplication::processEvents( QEventLoop::AllEvents, 20 );
+            }
+            CHECK( position->value() == position->maximum() );
+            return elapsed;
+        };
+        const auto setSpeed = [&]( const int percent ) {
+            editOptions( window, [percent]( const OptionsDialog & dialog ) {
+                dialog.findChild<QSlider *>( "speed" )->setValue( percent / 5 );
+                dialog.findChild<QCheckBox *>( "repeat" )->setChecked( false );
+                CHECK( !dialog.findChild<QDoubleSpinBox *>( "pause" )->isEnabled() );
+            } );
+        };
+        setSpeed( 50 );
+        selectAnimation( window.units(), "Attack" );
+        const qint64 slow = waitForEnd();
+        setSpeed( 200 );
+        play->click();
+        CHECK( position->value() == 0 );
+        const qint64 fast = waitForEnd();
+        CHECK( fast * 2 < slow );
+        selectAnimation( window.units(), "Die" );
+        waitForEnd();
+        editOptions( window, []( const OptionsDialog & dialog ) { dialog.findChild<QCheckBox *>( "repeat" )->setChecked( true ); } );
+        QElapsedTimer time;
+        time.start();
+        while ( position->value() == position->maximum() && time.elapsed() < 3000 ) {
+            QApplication::processEvents( QEventLoop::WaitForMoreEvents, 20 );
+        }
+        CHECK( position->value() < position->maximum() );
+
+        // Corrected sprites are the default if there is a fheroes2, which the settings of this test have.
+        CHECK( !isCorrected() );
+        setSprites( window, Options::Sprites::Automatic );
+        CHECK( isCorrected() );
+        setSprites( window, Options::Sprites::Original );
+
+        // The background and fitting apply to all tabs. The button of a tab stays as it is until the option changes.
+        ImageView * image = window.sprites()->findChild<ImageView *>();
+        CHECK( !image->isFitting() );
+        editOptions( window, []( const OptionsDialog & dialog ) {
+            dialog.findChild<QComboBox *>( "background" )->setCurrentIndex( 1 );
+            dialog.findChild<QCheckBox *>( "fit" )->setChecked( true );
+        } );
+        capture( window, "options_after" );
+        CHECK( image->isFitting() && image->backgroundBrush() == QBrush( QColor( Qt::gray ) ) );
+        image->setFitting( false );
+        editOptions( window, []( const OptionsDialog & ) {} );
+        CHECK( !image->isFitting() );
+
+        // Back to the defaults, which leave the game folder alone.
+        editOptions( window, []( const OptionsDialog & dialog ) { dialog.findChild<QDialogButtonBox *>()->button( QDialogButtonBox::RestoreDefaults )->click(); } );
+        const Options options = Options::load();
+        CHECK( options.animationSpeed == 100 && options.repeatsAnimations && !options.background.isValid() && !options.fitsPictures && options.fheroes2Folder.isEmpty() );
+        CHECK( image->backgroundBrush().style() == Qt::TexturePattern );
+
+        // The same folder is not opened again, and only a game folder is accepted.
+        const QString title = window.windowTitle();
+        editOptions( window, [&]( const OptionsDialog & dialog ) {
+            CHECK( QDir( dialog.findChild<QLineEdit *>( "gameFolder" )->text() ) == QDir( gameDir ) );
+            CHECK( !chooseFolder( dialog, "chooseGameFolder", FHEROES2_DIR ) );
+            CHECK( chooseFolder( dialog, "chooseGameFolder", gameDir ) );
+            CHECK( chooseFolder( dialog, "chooseFheroes2Folder", FHEROES2_DIR ) );
+        } );
+        CHECK( window.windowTitle() == title && window.units()->isVisible() );
+        CHECK( Options::load().fheroes2Folder == QDir::cleanPath( FHEROES2_DIR ) );
+        setSprites( window, Options::Sprites::Original );
+    }
+
     // Choosing the folder of fheroes2 changes the list of maps at once.
     void testFheroes2Folder( MainWindow & window )
     {
-        QMenu * menu = nullptr;
-        for ( QMenu * other : window.findChildren<QMenu *>() ) {
-            menu = other->title().contains( "fheroes2" ) ? other : menu;
-        }
-        CHECK( menu != nullptr );
-        if ( menu == nullptr ) {
-            return;
-        }
-        const auto choose = [&]( const QString & dir ) {
-            bool isTold = false;
-            QTimer timer;
-            QObject::connect( &timer, &QTimer::timeout, &window, [&]() {
-                QWidget * modal = QApplication::activeModalWidget();
-                if ( auto * dialog = qobject_cast<QFileDialog *>( modal ) ) {
-                    dialog->setDirectory( dir );
-                    dialog->selectFile( dir );
-                    QMetaObject::invokeMethod( dialog, "accept" );
-                }
-                else if ( modal != nullptr ) {
-                    isTold = true;
-                    modal->close();
-                }
-            } );
-            timer.start( 10 );
-            menu->actions().back()->trigger();
-            return !isTold;
-        };
         const auto mapCount = [&]() {
             const QTreeWidgetItem * group = findItem( window.maps()->tree(), "Maps for fheroes2" );
             return group == nullptr ? 0 : group->childCount();
         };
-        const auto update = [&]() { QMetaObject::invokeMethod( menu, "aboutToShow" ); };
-
+        const auto choose = [&]( const QString & dir ) {
+            bool isAccepted = false;
+            editOptions( window, [&]( const OptionsDialog & dialog ) {
+                isAccepted = chooseFolder( dialog, "chooseFheroes2Folder", dir );
+                CHECK( dialog.findChild<QRadioButton *>( "fheroes2Chosen" )->isChecked() );
+            } );
+            return isAccepted;
+        };
         const int all = mapCount();
         CHECK( all >= 13 );
-        update();
-        CHECK( menu->grab().save( "test_app_images/fheroes2_menu.png" ) );
-        CHECK( menu->actions().size() == 4 && menu->actions()[1]->isChecked() && !menu->actions()[0]->isChecked() );
 
         // Something else is refused.
         const QTemporaryDir dir( "test_app_fheroes2_XXXXXX" );
@@ -842,11 +1013,8 @@ namespace
         const h2::Map map = h2::loadMap( std::filesystem::u8path( ( path + "/maps/Only here.fh2m" ).toStdString() ) );
         CHECK( findItem( window.maps()->tree(), QString::fromStdString( map.name ) ) != nullptr );
 
-        update();
-        menu->actions().front()->trigger();
-        CHECK( QSettings().value( "fheroes2Folder" ).toString().isEmpty() );
-        update();
-        CHECK( menu->actions().size() == 3 && menu->actions().front()->isChecked() );
+        editOptions( window, []( const OptionsDialog & dialog ) { dialog.findChild<QRadioButton *>( "fheroes2Automatic" )->setChecked( true ); } );
+        CHECK( Options::load().fheroes2Folder.isEmpty() );
         CHECK( choose( FHEROES2_DIR ) );
         CHECK( mapCount() == all );
     }
@@ -990,6 +1158,70 @@ namespace
         loop.exec();
     }
 
+    // 'group' is a group of recorded music, which can start close to its end.
+    void testPlaylist( MainWindow & window, QTreeWidgetItem * group )
+    {
+        QTreeWidget * tree = window.music()->tree();
+        MediaView * music = window.music()->view();
+        const auto setOptions = [&window]( const bool playSelected, const bool playNext ) {
+            editOptions( window, [=]( const OptionsDialog & dialog ) {
+                dialog.findChild<QCheckBox *>( "playSelected" )->setChecked( playSelected );
+                dialog.findChild<QCheckBox *>( "playNext" )->setChecked( playNext );
+            } );
+        };
+        // Plays the end of a track. Returns the one that is selected afterwards.
+        const auto playEnd = [&]( QTreeWidgetItem * item ) {
+            tree->setCurrentItem( item );
+            music->setPlaying( true );
+            CHECK( music->isPlaying() );
+            music->seek( music->length() - 0.3 );
+            QElapsedTimer time;
+            time.start();
+            while ( tree->currentItem() == item && music->isPlaying() && time.elapsed() < 5000 ) {
+                wait( 20 );
+            }
+            CHECK( time.elapsed() < 5000 );
+            return tree->currentItem();
+        };
+        const int count = group->childCount();
+        CHECK( count > 3 );
+
+        CHECK( playEnd( group->child( 0 ) ) == group->child( 0 ) );
+        CHECK( !music->isPlaying() );
+
+        // The next one plays even if selected files do not.
+        setOptions( false, true );
+        CHECK( playEnd( group->child( 0 ) ) == group->child( 1 ) );
+        CHECK( music->isPlaying() && music->position() < 1 );
+        tree->setCurrentItem( group->child( 0 ) );
+        CHECK( !music->isPlaying() );
+
+        // What the filter hides is left out, and the end of the group is the end.
+        group->child( 1 )->setHidden( true );
+        CHECK( playEnd( group->child( 0 ) ) == group->child( 2 ) );
+        group->child( 1 )->setHidden( false );
+        CHECK( playEnd( group->child( count - 1 ) ) == group->child( count - 1 ) );
+        CHECK( !music->isPlaying() );
+
+        // Repeating a single one goes first.
+        auto * repeat = music->findChild<QCheckBox *>();
+        repeat->setChecked( true );
+        tree->setCurrentItem( group->child( 0 ) );
+        music->setPlaying( true );
+        music->seek( music->length() - 0.3 );
+        QElapsedTimer time;
+        time.start();
+        while ( music->position() > 5 && time.elapsed() < 5000 ) {
+            wait( 20 );
+        }
+        CHECK( music->isPlaying() && music->position() < 5 && tree->currentItem() == group->child( 0 ) );
+        repeat->setChecked( false );
+
+        setOptions( true, false );
+        tree->setCurrentItem( group->child( 1 ) );
+        CHECK( music->isPlaying() );
+    }
+
     void testMedia( MainWindow & window )
     {
         auto * tabs = window.findChild<QTabWidget *>();
@@ -1022,6 +1254,7 @@ namespace
             wait( 50 );
             CHECK( music->position() == paused );
             capture( window, "track" );
+            testPlaylist( window, recorded );
         }
 
         tabs->setCurrentWidget( window.videos() );
@@ -1092,12 +1325,11 @@ namespace
         CHECK( position->value() > 0 );
 
         select( window, browser, "Swordsman", "unit_swordsman" );
-        auto * variant = view->findChild<QComboBox *>();
         CHECK( position->maximum() >= 0 );
         selectAnimation( browser, "Move" );
         CHECK( position->maximum() == 6 );
-        variant->setCurrentIndex( 1 );
-        CHECK( variant->currentIndex() == 1 );
+        setSprites( window, Options::Sprites::Corrected );
+        CHECK( browser->view()->variant() == h2::Variant::Fheroes2 );
         CHECK( position->maximum() == 7 ); // still the same animation, which has one more frame now
         capture( window, "unit_swordsman_corrected" );
 
@@ -1122,7 +1354,7 @@ namespace
         CHECK( onSheet.convertToFormat( QImage::Format_RGBA8888 ) == store.load( "SWORDSMN.ICN" )->at( 1 ).image );
 
         // A whole race, this time original again.
-        variant->setCurrentIndex( 0 );
+        setSprites( window, Options::Sprites::Original );
         select( window, browser, "Sorceress", "units_sorceress" );
         exportTo( browser, path );
         CHECK( QDir( path ).entryList( QDir::Dirs | QDir::NoDotAndDotDot ).size() == 1 + 9 );
@@ -1162,10 +1394,11 @@ int main( int argc, char ** argv )
     QSettings::setDefaultFormat( QSettings::IniFormat );
     QSettings::setPath( QSettings::IniFormat, QSettings::UserScope, QFileInfo( settings.path() ).absoluteFilePath() );
 
+    testOptionsSettings();
+    testLayout();
     // The tests must not depend on what is installed.
     QSettings().setValue( "fheroes2Folder", FHEROES2_DIR );
-
-    testLayout();
+    QSettings().setValue( "units/sprites", "original" );
     MainWindow window( settings.path() + "/cache.sqlite" );
     window.setAttribute( Qt::WA_DontShowOnScreen );
     window.show();
@@ -1195,6 +1428,7 @@ int main( int argc, char ** argv )
     testUnits( window );
     const bool demo = isDemo( dir.toStdString() );
     testAssets( window, demo );
+    testOptions( window, dir );
     testFheroes2Folder( window );
     testMaps( window, dir, demo );
     testMedia( window );

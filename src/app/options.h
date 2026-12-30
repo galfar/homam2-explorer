@@ -1,0 +1,49 @@
+#pragma once
+
+#include <filesystem>
+
+#include <QColor>
+#include <QString>
+
+// What the user can change in the options dialog.
+struct Options
+{
+    enum class Sprites
+    {
+        Automatic, // corrected if fheroes2 is installed
+        Original,
+        Corrected
+    };
+
+    static constexpr int minimumSpeed = 25;
+    static constexpr int maximumSpeed = 200;
+    static constexpr int maximumPauseMs = 5000;
+
+    QString gameFolder;
+    QString fheroes2Folder; // empty: found automatically
+
+    Sprites sprites = Sprites::Automatic;
+    int animationSpeed = 100; // in percent
+    bool repeatsAnimations = true; // also those that do not end as they begin, such as attacks
+    int pauseMs = 700; // before such an animation starts again
+
+    bool playsSelected = true; // sounds, music and videos
+    bool playsNextMusic = false; // when a piece of music ends
+
+    QColor background; // behind single pictures, a checkerboard if invalid
+    bool fitsPictures = false;
+
+    // Reads the settings. Whatever is missing or damaged has its default.
+    static Options load();
+
+    // Everything but the game folder, which is only worth remembering once it could be opened.
+    void save() const;
+    static void saveGameFolder( const QString & dir );
+};
+
+std::filesystem::path toPath( const QString & dir );
+QString toText( const std::filesystem::path & dir );
+
+// The first folder with files of fheroes2: the game folder, the chosen one if there is any, or those that are found
+// automatically. Empty if there is none.
+std::filesystem::path findFheroes2( const QString & gameFolder, const QString & chosen );
