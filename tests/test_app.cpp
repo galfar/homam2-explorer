@@ -170,7 +170,8 @@ namespace
                         timer.stop();
                         CHECK( menu->actions().size() == 1 );
                         action = menu->actions().value( 0 );
-                        menu->close();
+                        // Older versions of Qt do not close windows that are not on the screen.
+                        menu->hide();
                         return;
                     }
                 }
