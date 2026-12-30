@@ -164,6 +164,11 @@ MainWindow::MainWindow( const QString & cachePath, QWidget * parent )
     _open->setShortcut( QKeySequence::Open );
     _export = file->addAction( tr( "&Export selection…" ), this, [this]() { static_cast<Browser *>( _tabs->currentWidget() )->exportSelection(); } );
     _export->setShortcut( QKeySequence( Qt::CTRL | Qt::Key_E ) );
+    // Also for a right click in the trees, which selects the item first.
+    for ( const Browser * browser : _tabs->findChildren<Browser *>() ) {
+        browser->tree()->addAction( _export );
+        browser->tree()->setContextMenuPolicy( Qt::ActionsContextMenu );
+    }
     _export->setEnabled( false );
     file->addSeparator();
     file->addAction( tr( "&Quit" ), this, &QWidget::close )->setShortcut( QKeySequence::Quit );

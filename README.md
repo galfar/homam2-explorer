@@ -80,7 +80,7 @@ is not running.
 
 Select a group or file in the tree to see everything inside it, and double-click a picture to open it.
 Zoom with the slider or Ctrl + mouse wheel. "Fit" keeps single pictures at the largest zoom step at which all of them is visible.
-Ctrl+E exports the selection, the last export folder is remembered.
+Ctrl+E or a right click in the tree exports the selection, the last export folder is remembered.
 
 The Units tab plays a unit's animations. "Actions" are what you see in battle, "Stored animations" are the pieces
 they are made of in the game files. fheroes2 corrects some mistakes in the original sprites and animations,

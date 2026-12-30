@@ -27,6 +27,7 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QListWidget>
+#include <QMenu>
 #include <QMessageBox>
 #include <QMouseEvent>
 #include <QPainter>
@@ -111,7 +112,8 @@ namespace
     };
 
     // Exports the selection of a tab and chooses 'path' in the dialog that opens, a folder or for single images a file.
-    void exportTo( Browser * browser, const QString & path )
+    // 'action' starts the export, without it the browser is asked directly.
+    void exportTo( Browser * browser, const QString & path, QAction * action = nullptr )
     {
         const QString dir = QFileInfo( path ).isDir() ? path : QFileInfo( path ).path();
         const QString last = lastExportFolder();
@@ -126,9 +128,68 @@ namespace
                 answered = QMetaObject::invokeMethod( dialog, "accept" );
             }
         } );
-        browser->exportSelection();
+        if ( action != nullptr ) {
+            action->trigger();
+        }
+        else {
+            browser->exportSelection();
+        }
         CHECK( answered );
         CHECK( QDir( lastExportFolder() ) == QDir( dir ) );
+    }
+
+    // A right click selects the item and offers to export it, in every tab.
+    void testContextMenus( MainWindow & window )
+    {
+        auto * tabs = window.findChild<QTabWidget *>();
+        QAction * action = nullptr;
+        for ( int i = 0; i < tabs->count(); ++i ) {
+            tabs->setCurrentIndex( i );
+            QApplication::processEvents();
+            QTreeWidget * tree = static_cast<Browser *>( tabs->widget( i ) )->tree();
+            if ( tree->topLevelItemCount() == 0 ) {
+                continue; // there may be no music
+            }
+            QTreeWidgetItem * item = tree->topLevelItem( tree->topLevelItemCount() - 1 );
+            tree->scrollToItem( item );
+            const QPoint position = tree->visualItemRect( item ).center();
+            const QPoint global = tree->viewport()->mapToGlobal( position );
+            QMouseEvent press( QEvent::MouseButtonPress, position, global, Qt::RightButton, Qt::RightButton, Qt::NoModifier );
+            QApplication::sendEvent( tree->viewport(), &press );
+            QMouseEvent release( QEvent::MouseButtonRelease, position, global, Qt::RightButton, Qt::NoButton, Qt::NoModifier );
+            QApplication::sendEvent( tree->viewport(), &release );
+            CHECK( tree->currentItem() == item );
+
+            action = nullptr;
+            QTimer timer;
+            QObject::connect( &timer, &QTimer::timeout, tree, [&]() {
+                // It is not the active popup, because the tests show nothing on the screen.
+                for ( QWidget * widget : QApplication::topLevelWidgets() ) {
+                    auto * menu = qobject_cast<QMenu *>( widget );
+                    if ( menu != nullptr && menu->isVisible() ) {
+                        timer.stop();
+                        CHECK( menu->actions().size() == 1 );
+                        action = menu->actions().value( 0 );
+                        menu->close();
+                        return;
+                    }
+                }
+            } );
+            timer.start( 10 );
+            QContextMenuEvent event( QContextMenuEvent::Mouse, position, global );
+            QApplication::sendEvent( tree->viewport(), &event );
+            CHECK( action != nullptr && action->isEnabled() );
+        }
+
+        // It is the export of the tab that is shown.
+        tabs->setCurrentWidget( window.units() );
+        window.units()->tree()->setCurrentItem( findItem( window.units()->tree(), "Archer" ) );
+        QTemporaryDir dir( "test_app_export_XXXXXX" );
+        const QString path = QFileInfo( dir.path() ).absoluteFilePath();
+        if ( action != nullptr ) {
+            exportTo( window.units(), path, action );
+        }
+        CHECK( QFile::exists( path + "/archer/archer.json" ) );
     }
 
     void selectAnimation( const UnitBrowser * browser, const QString & title )
@@ -1092,6 +1153,7 @@ int main( int argc, char ** argv )
     }
 
     testCachedGalleries( window, dir );
+    testContextMenus( window );
 
     // Opening the folder again replaces everything the browsers refer to.
     CHECK( window.openGameFolder( dir ) );
