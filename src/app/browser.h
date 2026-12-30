@@ -10,6 +10,7 @@
 class ImageView;
 class QLabel;
 class QLineEdit;
+class QSplitter;
 class QStackedWidget;
 class ZoomSlider;
 
@@ -32,6 +33,12 @@ public:
     QTreeWidget * tree() const
     {
         return _tree;
+    }
+
+    // Between the tree and the view.
+    QSplitter * splitter() const
+    {
+        return _splitter;
     }
 
 protected:
@@ -63,4 +70,5 @@ private:
     QWidget * _view;
     QLabel * _info;
     ZoomSlider * _zoom;
+    QSplitter * _splitter;
 };

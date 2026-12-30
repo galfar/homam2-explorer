@@ -86,7 +86,13 @@ public:
         return _tiles;
     }
 
+protected:
+    void closeEvent( QCloseEvent * event ) override;
+
 private:
+    // The size, position and state of the window, the selected tab and the widths of the trees.
+    void saveLayout() const;
+    void restoreLayout();
     void chooseGameFolder();
     void openAndRemember( const QString & dir );
     void fillFheroes2Menu();

@@ -74,7 +74,8 @@ ctest --preset unix
 
 Start `h2explorer` and choose the game folder, the one that contains `DATA`. It is remembered for the next start.
 Settings are stored in `%APPDATA%\galfar.github.io\HoMaM2 Explorer.ini` on Windows and in
-`~/.config/galfar.github.io/HoMaM2 Explorer.conf` on Linux.
+`~/.config/galfar.github.io/HoMaM2 Explorer.conf` on Linux. The group `window` has the size and place of the window, the selected
+tab and the widths of the lists. Delete it to get the default layout back.
 
 If you have fheroes2 too, its maps and those you made with its map editor are included. It is found in the usual places and
 in the game folder. If yours is somewhere else, for example unpacked from a ZIP file, choose it with "fheroes2 folder" in the

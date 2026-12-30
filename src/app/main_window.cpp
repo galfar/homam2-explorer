@@ -20,6 +20,7 @@
 #include <QProgressBar>
 #include <QPushButton>
 #include <QSettings>
+#include <QSplitter>
 #include <QStackedWidget>
 #include <QTabBar>
 #include <QTabWidget>
@@ -52,6 +53,7 @@ namespace
         return function();
     }
 
+    constexpr const char * windowGroup = "window";
     constexpr const char * gameKey = "gameFolder";
     constexpr const char * fheroes2Key = "fheroes2Folder"; // empty or missing: found automatically
 
@@ -213,6 +215,19 @@ MainWindow::MainWindow( const QString & cachePath, QWidget * parent )
 
     connect( startButton, &QPushButton::clicked, this, &MainWindow::chooseGameFolder );
 
+    // Names for the settings, which stay the same in every language and order.
+    _units->setObjectName( "units" );
+    _spells->setObjectName( "spells" );
+    _artifacts->setObjectName( "artifacts" );
+    _mapObjects->setObjectName( "mapObjects" );
+    _maps->setObjectName( "maps" );
+    _sounds->setObjectName( "sounds" );
+    _music->setObjectName( "music" );
+    _videos->setObjectName( "videos" );
+    _sprites->setObjectName( "sprites" );
+    _tiles->setObjectName( "tiles" );
+    restoreLayout();
+
     // A click is known before the tab changes, so that the time to lay it out counts too.
     connect( _tabs, &QTabWidget::tabBarClicked, this, [this]( const int index ) {
         if ( index >= 0 && index != _tabs->currentIndex() ) {
@@ -229,6 +244,38 @@ MainWindow::MainWindow( const QString & cachePath, QWidget * parent )
 }
 
 MainWindow::~MainWindow() = default;
+
+void MainWindow::closeEvent( QCloseEvent * event )
+{
+    saveLayout();
+    QMainWindow::closeEvent( event );
+}
+
+void MainWindow::saveLayout() const
+{
+    QSettings settings;
+    settings.beginGroup( windowGroup );
+    settings.setValue( "geometry", saveGeometry() );
+    settings.setValue( "tab", _tabs->currentWidget()->objectName() );
+    for ( const Browser * browser : _tabs->findChildren<Browser *>() ) {
+        settings.setValue( "splitters/" + browser->objectName(), browser->splitter()->saveState() );
+    }
+}
+
+void MainWindow::restoreLayout()
+{
+    QSettings settings;
+    settings.beginGroup( windowGroup );
+    // Qt moves the window if it would be outside of the screens. Missing or damaged values change nothing.
+    restoreGeometry( settings.value( "geometry" ).toByteArray() );
+    const QString tab = settings.value( "tab" ).toString();
+    for ( Browser * browser : _tabs->findChildren<Browser *>() ) {
+        browser->splitter()->restoreState( settings.value( "splitters/" + browser->objectName() ).toByteArray() );
+        if ( browser->objectName() == tab ) {
+            _tabs->setCurrentWidget( browser );
+        }
+    }
+}
 
 bool MainWindow::openGameFolder( const QString & dir )
 {

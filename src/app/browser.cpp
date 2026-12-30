@@ -22,6 +22,7 @@ Browser::Browser( QWidget * view, ImageView * image, const int treeWidth, QWidge
     , _view( view )
     , _info( new QLabel )
     , _zoom( new ZoomSlider( _gallery, image ) )
+    , _splitter( new QSplitter )
 {
     _filter->setPlaceholderText( tr( "Filter" ) );
     _filter->setClearButtonEnabled( true );
@@ -46,14 +47,13 @@ Browser::Browser( QWidget * view, ImageView * image, const int treeWidth, QWidge
     rightLayout->addWidget( _stack, 1 );
     rightLayout->addLayout( bottom );
 
-    auto * splitter = new QSplitter;
-    splitter->addWidget( left );
-    splitter->addWidget( right );
-    splitter->setStretchFactor( 1, 1 );
-    splitter->setSizes( { treeWidth, 1180 - treeWidth } );
+    _splitter->addWidget( left );
+    _splitter->addWidget( right );
+    _splitter->setStretchFactor( 1, 1 );
+    _splitter->setSizes( { treeWidth, 1180 - treeWidth } );
 
     auto * layout = new QVBoxLayout( this );
-    layout->addWidget( splitter );
+    layout->addWidget( _splitter );
 
     connect( _tree, &QTreeWidget::currentItemChanged, this, [this]( QTreeWidgetItem * item ) {
         QElapsedTimer timer;

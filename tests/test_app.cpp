@@ -37,6 +37,8 @@
 #include <QScrollBar>
 #include <QSettings>
 #include <QSlider>
+#include <QSplitter>
+#include <QStackedWidget>
 #include <QTabWidget>
 #include <QTemporaryDir>
 #include <QTimer>
@@ -740,6 +742,51 @@ namespace
         compare( drawn, shade );
     }
 
+    // Closing the window remembers how it looks for the next start, damaged settings do not matter.
+    void testLayout()
+    {
+        const auto sizeOf = []( const Browser * browser ) { return browser->splitter()->sizes().front(); };
+        // Without a game folder only the start page is visible, and nothing hidden has its final size.
+        const auto showTabs = []( MainWindow & window ) {
+            static_cast<QStackedWidget *>( window.centralWidget() )->setCurrentWidget( window.findChild<QTabWidget *>() );
+            window.show();
+            QApplication::processEvents();
+        };
+        const auto isMaps = []( const MainWindow & window ) { return window.findChild<QTabWidget *>()->currentWidget() == window.maps(); };
+        QSize size;
+        int treeWidth = 0;
+        for ( const bool isMaximized : { false, true } ) {
+            MainWindow window;
+            CHECK( isMaps( window ) == isMaximized ); // from the first time
+            window.resize( 760, 560 );
+            window.findChild<QTabWidget *>()->setCurrentWidget( window.maps() );
+            window.setWindowState( isMaximized ? Qt::WindowMaximized : Qt::WindowNoState );
+            showTabs( window );
+            window.maps()->splitter()->setSizes( { 300, 1000 } );
+            size = window.size();
+            treeWidth = sizeOf( window.maps() );
+            CHECK( treeWidth > 100 && treeWidth != 220 );
+            window.close();
+
+            MainWindow next;
+            CHECK( next.isMaximized() == isMaximized && isMaps( next ) );
+            showTabs( next );
+            CHECK( next.size() == size && sizeOf( next.maps() ) == treeWidth );
+            // Nobody has looked at this one, so it still has its default width.
+            next.findChild<QTabWidget *>()->setCurrentWidget( next.sprites() );
+            QApplication::processEvents();
+            CHECK( sizeOf( next.sprites() ) == 280 );
+        }
+        CHECK( QSettings().childGroups() == QStringList{ "window" } );
+
+        for ( const char * key : { "window/geometry", "window/tab", "window/splitters/maps" } ) {
+            QSettings().setValue( key, "nonsense" );
+        }
+        const MainWindow window;
+        CHECK( window.size() == QSize( 1200, 800 ) && window.findChild<QTabWidget *>()->currentWidget() == window.units() );
+        QSettings().remove( "window" );
+    }
+
     // Choosing the folder of fheroes2 changes the list of maps at once.
     void testFheroes2Folder( MainWindow & window )
     {
@@ -1118,6 +1165,7 @@ int main( int argc, char ** argv )
     // The tests must not depend on what is installed.
     QSettings().setValue( "fheroes2Folder", FHEROES2_DIR );
 
+    testLayout();
     MainWindow window( settings.path() + "/cache.sqlite" );
     window.setAttribute( Qt::WA_DontShowOnScreen );
     window.show();
