@@ -871,11 +871,15 @@ namespace
         options.midiTitles = Options::Version::Original;
         options.background = QColor( 10, 20, 30 );
         options.fitsPictures = true;
+        options.exportNaming = ExportNaming::TreePath;
+        options.exportsSheets = true;
+        options.sheetCells = h2::CellSize::SameSize;
         options.save();
         const Options loaded = Options::load();
         CHECK( loaded.fheroes2Folder == options.fheroes2Folder && loaded.sprites == options.sprites && loaded.animationSpeed == 50 && !loaded.repeatsAnimations );
         CHECK( !loaded.playsSelected && loaded.playsNextMusic && loaded.soundFont == options.soundFont );
         CHECK( loaded.soundVolume == 35 && loaded.musicVolume == 0 && loaded.midiTitles == Options::Version::Original );
+        CHECK( loaded.exportNaming == ExportNaming::TreePath && loaded.exportsSheets && loaded.sheetCells == h2::CellSize::SameSize );
         CHECK( loaded.pauseMs == 1300 && loaded.background == options.background && loaded.fitsPictures );
 
         // Damaged settings.
@@ -885,8 +889,11 @@ namespace
         QSettings().setValue( "sound/musicVolume", "x" );
         QSettings().setValue( "units/sprites", "x" );
         QSettings().setValue( "display/background", "#x" );
+        QSettings().setValue( "export/naming", "x" );
+        QSettings().setValue( "export/sheetCells", 7 );
         const Options repaired = Options::load();
         CHECK( repaired.animationSpeed == Options::maximumSpeed && repaired.pauseMs == Options{}.pauseMs );
+        CHECK( repaired.exportNaming == ExportNaming::Source && repaired.sheetCells == h2::CellSize::Original );
         CHECK( repaired.soundVolume == 0 && repaired.musicVolume == 100 );
         CHECK( repaired.sprites == Options::Version::Automatic && !repaired.background.isValid() );
         QSettings().clear();
@@ -1400,6 +1407,113 @@ namespace
         setVolumes( 100, 100 );
     }
 
+    void testFileNames()
+    {
+        CHECK( toFileName( "Phoenix: attack" ) == "Phoenix - attack" );
+        CHECK( toFileName( "Sorceress Castle / Warlock Castle" ) == "Sorceress Castle - Warlock Castle" );
+        CHECK( toFileName( "  \"Who\"\tare you?..." ) == "'Who' are you" );
+        CHECK( toFileName( "" ) == "_" && toFileName( "..." ) == "_" && toFileName( "nul" ) == "_nul" && toFileName( "COM1.x" ) == "_COM1.x" && toFileName( "Command" ) == "Command" );
+        CHECK( toFileName( QString( 200, 'x' ) ).size() == 60 );
+
+        // Equal names next to each other get a number, also if they only become equal by the changes.
+        QTreeWidget tree;
+        auto * group = new QTreeWidgetItem( &tree, { "A/B" } );
+        auto * first = new QTreeWidgetItem( group, { "x" } );
+        auto * second = new QTreeWidgetItem( group, { "X" } );
+        auto * other = new QTreeWidgetItem( &tree, { "A|B" } );
+        auto * named = new QTreeWidgetItem( other, { "x" } );
+        named->setData( 0, exportNameRole, "y" );
+        CHECK( exportPath( first ) == QStringList( { "A-B", "x" } ) && exportPath( second ) == QStringList( { "A-B", "X (2)" } ) );
+        CHECK( exportPath( named ) == QStringList( { "A-B (2)", "y" } ) );
+    }
+
+    // The names and layouts that the options offer, in all tabs.
+    void testExportOptions( MainWindow & window )
+    {
+        const auto setExport = [&window]( const ExportNaming naming, const bool sheets, const h2::CellSize cells ) {
+            editOptions( window, [=]( const OptionsDialog & dialog ) {
+                dialog.findChild<QComboBox *>( "naming" )->setCurrentIndex( static_cast<int>( naming ) );
+                dialog.findChild<QComboBox *>( "sheets" )->setCurrentIndex( sheets ? 1 : 0 );
+                dialog.findChild<QComboBox *>( "cells" )->setCurrentIndex( static_cast<int>( cells ) );
+            } );
+        };
+        auto * tabs = window.findChild<QTabWidget *>();
+        const auto show = [&]( Browser * browser, const QString & text ) {
+            tabs->setCurrentWidget( browser );
+            QTreeWidgetItem * item = findItem( browser->tree(), text );
+            CHECK( item != nullptr );
+            browser->tree()->setCurrentItem( item );
+            return item;
+        };
+        const auto parse = []( const QString & file ) {
+            QFile json( file );
+            CHECK( json.open( QIODevice::ReadOnly ) );
+            return QJsonDocument::fromJson( json.readAll() ).object();
+        };
+        const QTemporaryDir dir( "test_app_export_XXXXXX" );
+        const QString path = QFileInfo( dir.path() ).absoluteFilePath();
+
+        setExport( ExportNaming::TreePath, false, h2::CellSize::SameSize );
+        show( window.units(), "Archer" );
+        exportTo( window.units(), path );
+        const QString archer = path + "/Units - Knight - Archer/Units - Knight - Archer";
+        const QJsonObject unit = parse( archer + ".json" );
+        CHECK( unit["id"].toString() == "archer" && unit["sheet"].toString() == "Units - Knight - Archer.png" );
+        CHECK( QFile::exists( path + "/Units - Knight - Archer/" + unit["sounds"].toObject()["attack"].toString() ) && QFile::exists( archer + " - attack.wav" ) );
+        // A program that only knows the size of the cells finds all frames.
+        const QImage sheet( archer + ".png" );
+        const QJsonArray cell = unit["cell"].toArray();
+        const QSize size( cell.at( 0 ).toInt(), cell.at( 1 ).toInt() );
+        const QJsonArray frames = unit["frames"].toArray();
+        CHECK( size.width() > 50 && size.width() < 100 && sheet.width() == unit["columns"].toInt() * size.width() && sheet.height() % size.height() == 0 );
+        CHECK( frames.at( 9 ).toObject()["offset"] == frames.at( 30 ).toObject()["offset"] );
+
+        show( window.spells(), "Chain Lightning" );
+        exportTo( window.spells(), path );
+        const QString spell = path + "/Spells - Level 4 - Chain Lightning/";
+        CHECK( QFile::exists( spell + "Spells - Level 4 - Chain Lightning - icon.png" ) );
+        CHECK( QFile::exists( spell + parse( spell + "Spells - Level 4 - Chain Lightning.json" )["pictures"].toArray().at( 0 ).toObject()["files"].toArray().at( 0 ).toString() ) );
+
+        show( window.sounds(), "Phoenix: attack" );
+        exportTo( window.sounds(), path );
+        CHECK( QFile::exists( path + "/Sounds - Units - Phoenix - attack.wav" ) );
+
+        // Not every map is in the same group of the demo.
+        const QTreeWidgetItem * map = show( window.maps(), "Broken Alliance" );
+        exportTo( window.maps(), path );
+        const QString mapName = "Maps - " + toFileName( map->parent()->text( 0 ) ) + " - Broken Alliance";
+        checkMapExport( path + "/" + mapName, mapName );
+
+        // Files of the tree have a title and a name, and only the title is used.
+        const QTreeWidgetItem * goblin = show( window.sprites(), "GOBLIN.ICN" );
+        exportTo( window.sprites(), path );
+        const QString goblins = "Sprites - Units - Barbarian - Goblin";
+        CHECK( goblin->text( 0 ) == "Goblin (GOBLIN.ICN)" );
+        CHECK( QFile::exists( path + "/" + goblins + "/" + goblins + " - Frame 001.png" ) );
+
+        setExport( ExportNaming::TreeFolders, true, h2::CellSize::SameHeight );
+        exportTo( window.sprites(), path );
+        const QJsonObject sprites = parse( path + "/Sprites/Units/Barbarian/Goblin/Goblin.json" );
+        CHECK( sprites["source"].toString() == "GOBLIN.ICN" && sprites["frames"].toArray().size() == goblin->childCount() );
+        const QImage rows( path + "/Sprites/Units/Barbarian/Goblin/" + sprites["sheet"].toString() );
+        CHECK( !rows.isNull() && rows.height() % sprites["rowHeight"].toInt( 1000 ) == 0 );
+        show( window.units(), "Knight" );
+        exportTo( window.units(), path );
+        CHECK( QDir( path + "/Units/Knight" ).entryList( QDir::Dirs | QDir::NoDotAndDotDot ).size() == 11 );
+        CHECK( QFile::exists( path + "/Units/Knight/Master Swordsman/Master Swordsman.png" ) );
+
+        // Sheets with short names. Parts of a file do not replace the whole one.
+        setExport( ExportNaming::Source, true, h2::CellSize::Original );
+        show( window.tiles(), "GROUND32.TIL" );
+        exportTo( window.tiles(), path );
+        show( window.tiles(), "Lava" );
+        exportTo( window.tiles(), path );
+        CHECK( parse( path + "/GROUND32/GROUND32.json" )["frames"].toArray().size() == 432 );
+        const QJsonObject lava = parse( path + "/GROUND32/GROUND32-208.json" );
+        CHECK( lava["firstFrame"].toInt() == 208 && lava["frames"].toArray().size() == 54 && QFile::exists( path + "/GROUND32/" + lava["sheet"].toString() ) );
+        setExport( ExportNaming::Source, false, h2::CellSize::Original );
+    }
+
     void testMedia( MainWindow & window )
     {
         auto * tabs = window.findChild<QTabWidget *>();
@@ -1576,6 +1690,7 @@ int main( int argc, char ** argv )
     QSettings::setPath( QSettings::IniFormat, QSettings::UserScope, QFileInfo( settings.path() ).absoluteFilePath() );
 
     testOptionsSettings();
+    testFileNames();
     testLayout();
     // The tests must not depend on what is installed.
     QSettings().setValue( "fheroes2Folder", FHEROES2_DIR );
@@ -1613,6 +1728,7 @@ int main( int argc, char ** argv )
     testFheroes2Folder( window );
     testMaps( window, dir, demo );
     testMedia( window );
+    testExportOptions( window );
     window.findChild<QTabWidget *>()->setCurrentWidget( window.sprites() );
     select( window, window.sprites(), "Units", "group" );
     select( window, window.sprites(), "Sorceress", "race" );

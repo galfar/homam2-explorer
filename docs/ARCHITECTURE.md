@@ -322,6 +322,24 @@ animation have the same size. The JSON file and the one for Tiled are both writt
 Tests rebuild an exported map from each of the two files. Outside of shadows it must be the same as the picture of the whole
 map, pixel by pixel. Tiled 1.12 draws the same as our own reader for three maps, among them the largest of the game.
 
+### Export names and sheets
+
+`h2::ExportOptions` has the name and the layout for one exported item. Without a name, files are named after the source, which is
+what `h2x` does. `Browser::exportItems()` makes the names from the tree: `exportPath()` replaces what file systems do not allow and
+numbers equal names. They only depend on the tree, so exporting the same item again replaces its files.
+
+`makeSpriteSheet()` lays out the frames of units, sprites and tiles:
+
+- `rect` in the JSON file is always the whole cell, and `offset` belongs to the cell. So the same code can read all layouts.
+- Equal cells are the smallest box around all frames, each at its offset. For units this is about 1.3 times as wide as the widest
+  frame, but then the offset is the same for all and can be ignored.
+- If the box is more than three times as large as the largest frame, the file has parts of a large picture instead of an
+  animation, such as the buildings of `CASTLEK.ICN`. Then each part starts at the top left corner of its cell.
+- Specks of up to 8 pixels that are 32 or more away from the rest do not count. Otherwise a cell of the Elf would have
+  320 x 273 pixels instead of 98 x 81. The unused first frame of units does not count either if it is outside.
+
+A test draws all sheets of all files at their offsets and compares them with the images.
+
 ### Unit export
 
 A folder with a sprite sheet, WAV files and one JSON file. Animations refer to frames by index (shortened example):

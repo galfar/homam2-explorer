@@ -7,17 +7,11 @@
 #include "h2core/image.h"
 #include "h2core/map.h"
 #include "h2core/map_painter.h"
+#include "h2export/export_options.h"
+#include "sprite_sheet.h"
 
 namespace h2::detail
 {
-    struct SheetRect
-    {
-        int x = 0;
-        int y = 0;
-        int width = 0;
-        int height = 0;
-    };
-
     // The pictures of a map, put together into two large ones.
     struct MapSheets
     {
@@ -30,7 +24,7 @@ namespace h2::detail
         std::vector<SheetRect> rects; // where each of MapScene::images is
     };
 
-    MapSheets makeMapSheets( const MapScene & scene, const std::string & mapId );
+    MapSheets makeMapSheets( const MapScene & scene, const std::string & mapId, const ExportOptions & options );
 
     // Writes a map for the Tiled editor (https://www.mapeditor.org), version 1.9 or newer.
     void writeTiledMap( const std::filesystem::path & path, const Map & map, const MapScene & scene, const MapSheets & sheets );

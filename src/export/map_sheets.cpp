@@ -4,6 +4,8 @@
 #include <cmath>
 #include <numeric>
 
+#include "export_names.h"
+
 namespace
 {
     void copyInto( h2::Image & sheet, const h2::Image & image, const int left, const int top )
@@ -21,10 +23,10 @@ namespace
 
 namespace h2::detail
 {
-    MapSheets makeMapSheets( const MapScene & scene, const std::string & mapId )
+    MapSheets makeMapSheets( const MapScene & scene, const std::string & mapId, const ExportOptions & options )
     {
         MapSheets sheets;
-        sheets.terrainFile = mapId + "-terrain.png";
+        sheets.terrainFile = exportFileName( options, mapId, "terrain", ".png" );
         sheets.terrainColumns = 24;
         const int terrainCount = static_cast<int>( scene.terrain.size() );
         sheets.terrain.width = sheets.terrainColumns * mapTileSize;
@@ -36,7 +38,7 @@ namespace h2::detail
 
         // Rows of sprites with about the same height. The gap keeps neighbors from shining through when a program scales them.
         constexpr int gap = 1;
-        sheets.spritesFile = mapId + "-sprites.png";
+        sheets.spritesFile = exportFileName( options, mapId, "sprites", ".png" );
         std::vector<size_t> order( scene.images.size() );
         std::iota( order.begin(), order.end(), size_t{ 0 } );
         std::stable_sort( order.begin(), order.end(), [&scene]( const size_t a, const size_t b ) { return scene.images[a].height > scene.images[b].height; } );

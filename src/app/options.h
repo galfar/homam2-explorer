@@ -5,6 +5,9 @@
 #include <QColor>
 #include <QString>
 
+#include "export_names.h"
+#include "h2export/export_options.h"
+
 // What the user can change in the options dialog.
 struct Options
 {
@@ -37,6 +40,10 @@ struct Options
 
     QColor background; // behind single pictures, a checkerboard if invalid
     bool fitsPictures = false;
+
+    ExportNaming exportNaming = ExportNaming::Source;
+    bool exportsSheets = false; // of sprites and tiles, units always are
+    h2::CellSize sheetCells = h2::CellSize::Original;
 
     // Reads the settings. Whatever is missing or damaged has its default.
     static Options load();

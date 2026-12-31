@@ -8,6 +8,7 @@ class ElidedLabel;
 class QCheckBox;
 class QComboBox;
 class QDoubleSpinBox;
+class QLabel;
 class QLineEdit;
 class QListWidget;
 class QPushButton;
@@ -39,6 +40,7 @@ private:
     QWidget * createUnitsPage();
     QWidget * createSoundPage();
     QWidget * createDisplayPage();
+    QWidget * createExportPage();
 
     void setOptions( const Options & options );
     Options options() const;
@@ -79,4 +81,8 @@ private:
     QComboBox * _background;
     QPushButton * _colorButton;
     QCheckBox * _fit;
+    QComboBox * _naming;
+    QLabel * _namingExample;
+    QComboBox * _sheets;
+    QComboBox * _cells;
 };

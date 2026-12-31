@@ -31,14 +31,15 @@ namespace
         return item->data( 0, fileRole ).toString();
     }
 
-    std::vector<QString> filesIn( const QTreeWidgetItem * item )
+    // The items of all files in a group, or the item itself.
+    std::vector<QTreeWidgetItem *> filesIn( QTreeWidgetItem * item )
     {
         if ( item->type() != Browser::GroupItem ) {
-            return { fileOf( item ) };
+            return { item };
         }
-        std::vector<QString> files;
+        std::vector<QTreeWidgetItem *> files;
         for ( int i = 0; i < item->childCount(); ++i ) {
-            const std::vector<QString> inner = filesIn( item->child( i ) );
+            const std::vector<QTreeWidgetItem *> inner = filesIn( item->child( i ) );
             files.insert( files.end(), inner.begin(), inner.end() );
         }
         return files;
@@ -85,6 +86,7 @@ void ImageBrowser::addGroup( QTreeWidgetItem * parent, const h2::ImageGroup & gr
         const QString title = QString::fromStdString( file.title );
         QTreeWidgetItem * item = add( title == name ? name : title + " (" + name + ")", FileItem );
         item->setData( 0, fileRole, name );
+        item->setData( 0, exportNameRole, title == name ? QFileInfo( name ).completeBaseName() : title );
         for ( const h2::ImageRange & range : file.ranges ) {
             auto * rangeItem = new QTreeWidgetItem( item, { QString::fromStdString( range.title ) }, SubgroupItem );
             rangeItem->setData( 0, fileRole, name );
@@ -114,6 +116,8 @@ void ImageBrowser::addFrames( QTreeWidgetItem * parent )
         auto * item = new QTreeWidgetItem( parent, { tr( "Frame %1" ).arg( i ) }, FrameItem );
         item->setData( 0, fileRole, file );
         item->setData( 0, frameRole, i );
+        // Sorts well.
+        item->setData( 0, exportNameRole, QString( "Frame %1" ).arg( i, 3, 10, QChar( '0' ) ) );
     }
     parent->setChildIndicatorPolicy( QTreeWidgetItem::DontShowIndicatorWhenChildless );
 }
@@ -180,10 +184,10 @@ void ImageBrowser::showItem( QTreeWidgetItem * item )
         }
     }
     else {
-        for ( const QTreeWidgetItem * child : visibleChildren( item ) ) {
+        for ( QTreeWidgetItem * child : visibleChildren( item ) ) {
             // A group is represented by its first file.
-            const std::vector<QString> files = filesIn( child );
-            items.push_back( { child->text( 0 ), _store->imageLoader( files.empty() ? QString{} : files.front() ) } );
+            const std::vector<QTreeWidgetItem *> files = filesIn( child );
+            items.push_back( { child->text( 0 ), _store->imageLoader( files.empty() ? QString{} : fileOf( files.front() ) ) } );
         }
         info = tr( "%1, files: %2" ).arg( item->text( 0 ) ).arg( filesIn( item ).size() );
     }
@@ -192,23 +196,25 @@ void ImageBrowser::showItem( QTreeWidgetItem * item )
 
 void ImageBrowser::exportSelection()
 {
-    const QTreeWidgetItem * item = tree()->currentItem();
+    QTreeWidgetItem * item = tree()->currentItem();
     if ( item == nullptr || _store == nullptr ) {
         return;
     }
     if ( item->type() != FrameItem ) {
-        const std::vector<QString> files = filesIn( item );
         const bool isRange = item->type() == SubgroupItem;
         const size_t first = isRange ? item->data( 0, frameRole ).toUInt() : 0;
         const size_t count = isRange ? item->data( 0, countRole ).toUInt() : static_cast<size_t>( -1 );
-        exportToFolder( this, tr( "Choose where to export, each file gets its own folder" ), files.size(),
-                        [&]( const size_t i, const std::filesystem::path & dir ) { h2::exportImages( _store->data(), _store->palette(), files[i].toStdString(), dir, first, count ); } );
+        exportItems( tr( "Choose where to export, each file gets its own folder" ), filesIn( item ),
+                     [&]( const QTreeWidgetItem * file, const std::filesystem::path & dir, const h2::ExportOptions & options ) {
+                         h2::exportImages( _store->data(), _store->palette(), fileOf( file ).toStdString(), dir, options, first, count );
+                     } );
         return;
     }
 
     const QString file = fileOf( item );
     const int number = item->data( 0, frameRole ).toInt();
-    const QString suggestion = QString( "%1_%2.png" ).arg( QFileInfo( file ).completeBaseName() ).arg( number, 3, 10, QChar( '0' ) );
+    const QString name = exportNameOf( item );
+    const QString suggestion = name.isEmpty() ? QString( "%1_%2.png" ).arg( QFileInfo( file ).completeBaseName() ).arg( number, 3, 10, QChar( '0' ) ) : name + ".png";
     const QString path = QFileDialog::getSaveFileName( this, tr( "Export frame" ), QDir( lastExportFolder() ).filePath( suggestion ), tr( "PNG image (*.png)" ) );
     if ( path.isEmpty() ) {
         return;

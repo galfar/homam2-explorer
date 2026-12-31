@@ -1,7 +1,6 @@
 #include "h2export/unit_export.h"
 #include "h2export/media_export.h"
 
-#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <string>
@@ -9,68 +8,18 @@
 #include <utility>
 #include <vector>
 
+#include "export_names.h"
 #include "file_io.h"
 #include "h2export/image_export.h"
 #include "json_writer.h"
+#include "sprite_sheet.h"
 
-namespace
-{
-    namespace fs = std::filesystem;
-
-    struct Rect
-    {
-        int x = 0;
-        int y = 0;
-        int width = 0;
-        int height = 0;
-    };
-
-    // Puts the images next to each other in rows, in their original order. Returns the sheet and where each image is on it.
-    std::pair<h2::RgbaImage, std::vector<Rect>> makeSheet( const std::vector<h2::Image> & images, const h2::Palette & palette )
-    {
-        constexpr int gap = 1; // keeps neighbours from bleeding into each other when the sheet is scaled
-
-        int maxWidth = 1024;
-        for ( const h2::Image & image : images ) {
-            maxWidth = std::max( maxWidth, image.width );
-        }
-
-        h2::RgbaImage sheet;
-        std::vector<Rect> rects;
-        int x = 0;
-        int y = 0;
-        int rowHeight = 0;
-        for ( const h2::Image & image : images ) {
-            if ( x + image.width > maxWidth ) {
-                x = 0;
-                y += rowHeight + gap;
-                rowHeight = 0;
-            }
-            rects.push_back( { x, y, image.width, image.height } );
-            sheet.width = std::max( sheet.width, x + image.width );
-            sheet.height = std::max( sheet.height, y + image.height );
-            x += image.width + gap;
-            rowHeight = std::max( rowHeight, image.height );
-        }
-
-        const size_t sheetRow = static_cast<size_t>( sheet.width ) * 4;
-        sheet.pixels.resize( sheetRow * static_cast<size_t>( sheet.height ) );
-        for ( size_t i = 0; i < images.size(); ++i ) {
-            const h2::RgbaImage image = h2::toRgba( images[i], palette );
-            const size_t imageRow = static_cast<size_t>( image.width ) * 4;
-            for ( size_t row = 0; row < static_cast<size_t>( image.height ); ++row ) {
-                const auto source = image.pixels.begin() + static_cast<std::ptrdiff_t>( row * imageRow );
-                const size_t target = ( static_cast<size_t>( rects[i].y ) + row ) * sheetRow + static_cast<size_t>( rects[i].x ) * 4;
-                std::copy( source, source + static_cast<std::ptrdiff_t>( imageRow ), sheet.pixels.begin() + static_cast<std::ptrdiff_t>( target ) );
-            }
-        }
-        return { std::move( sheet ), std::move( rects ) };
-    }
-}
+namespace fs = std::filesystem;
 
 namespace h2
 {
-    fs::path exportUnit( const GameData & data, const Palette & palette, const Unit & unit, const Variant variant, const fs::path & dir )
+    fs::path exportUnit( const GameData & data, const Palette & palette, const Unit & unit, const Variant variant, const fs::path & dir,
+                         const ExportOptions & options )
     {
         const bool isOriginal = variant == Variant::Original;
 
@@ -82,14 +31,18 @@ namespace h2
         const std::array<std::pair<const char *, const std::string *>, 8> soundFiles
             = { { { "attack", &s.attack }, { "death", &s.death }, { "movement", &s.movement }, { "wince", &s.wince }, { "shot", &s.shot },
                   { "takeoff", &s.takeoff }, { "landing", &s.landing }, { "explosion", &s.explosion } } };
+        const auto soundName = [&options]( const std::string & key, const std::string & file ) {
+            return options.name.empty() ? fs::path( file ).stem().string() + ".wav" : detail::exportFileName( options, {}, key, ".wav" );
+        };
         std::vector<std::pair<std::string, Sound>> sounds; // some units use one file twice, writing it again does no harm
         for ( const auto & [key, file] : soundFiles ) {
             if ( !file->empty() ) {
-                sounds.emplace_back( fs::path( *file ).stem().string() + ".wav", data.loadSound( *file ) );
+                sounds.emplace_back( soundName( key, *file ), data.loadSound( *file ) );
             }
         }
 
-        const auto [sheet, rects] = makeSheet( images, palette );
+        const detail::SpriteSheet sheet = detail::makeSpriteSheet( images, palette, options.cells );
+        const std::string sheetName = detail::exportFileName( options, unit.id, {}, ".png" );
 
         detail::JsonWriter json;
         json.beginObject();
@@ -139,15 +92,7 @@ namespace h2
         json.value( "flightPixels", animations.flightSpeed );
         json.endObject();
 
-        json.value( "sheet", unit.id + ".png" );
-        json.beginArray( "frames" );
-        for ( size_t i = 0; i < images.size(); ++i ) {
-            json.beginObject();
-            json.value( "rect", std::vector<int>{ rects[i].x, rects[i].y, rects[i].width, rects[i].height } );
-            json.value( "offset", std::vector<int>{ images[i].offsetX, images[i].offsetY } );
-            json.endObject();
-        }
-        json.endArray();
+        detail::writeSpriteSheet( json, sheet, sheetName );
 
         json.beginObject( "animations" );
         for ( const Animation & animation : animations.animations ) {
@@ -163,18 +108,18 @@ namespace h2
         json.beginObject( "sounds" );
         for ( const auto & [key, file] : soundFiles ) {
             if ( !file->empty() ) {
-                json.value( key, fs::path( *file ).stem().string() + ".wav" );
+                json.value( key, soundName( key, *file ) );
             }
         }
         json.endObject();
         json.endObject();
 
-        const fs::path target = dir / ( isOriginal ? unit.id : unit.id + "-fheroes2" );
+        const fs::path target = dir / fs::u8path( !options.name.empty() ? options.name : isOriginal ? unit.id : unit.id + "-fheroes2" );
         fs::create_directories( target );
-        writePng( target / ( unit.id + ".png" ), sheet );
-        detail::writeFile( target / ( unit.id + ".json" ), json.text().data(), json.text().size() );
+        writePng( target / fs::u8path( sheetName ), sheet.image );
+        detail::writeFile( target / fs::u8path( detail::exportFileName( options, unit.id, {}, ".json" ) ), json.text().data(), json.text().size() );
         for ( const auto & [name, sound] : sounds ) {
-            writeWav( target / name, sound );
+            writeWav( target / fs::u8path( name ), sound );
         }
         return target;
     }

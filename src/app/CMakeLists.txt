@@ -22,6 +22,8 @@ add_library(h2app STATIC
   elided_label.h
   export_dialog.cpp
   export_dialog.h
+  export_names.cpp
+  export_names.h
   file_cache.cpp
   file_cache.h
   gallery.cpp

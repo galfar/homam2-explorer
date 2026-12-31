@@ -3,7 +3,6 @@
 #include <utility>
 
 #include "asset_view.h"
-#include "export_dialog.h"
 #include "h2export/asset_export.h"
 #include "image_store.h"
 
@@ -76,7 +75,8 @@ void AssetBrowser::exportSelection()
     }
     const std::vector<QTreeWidgetItem *> items = item->type() == GroupItem ? visibleChildren( item ) : std::vector<QTreeWidgetItem *>{ item };
     h2::SpriteCache sprites( _store->data() );
-    exportToFolder( this, tr( "Choose where to export, each item gets its own folder" ), items.size(), [&]( const size_t i, const std::filesystem::path & dir ) {
-        h2::exportAsset( sprites, _store->palette(), assetOf( items[i] ), dir );
-    } );
+    exportItems( tr( "Choose where to export, each item gets its own folder" ), items,
+                 [&]( const QTreeWidgetItem * asset, const std::filesystem::path & dir, const h2::ExportOptions & options ) {
+                     h2::exportAsset( sprites, _store->palette(), assetOf( asset ), dir, options );
+                 } );
 }

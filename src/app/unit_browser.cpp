@@ -2,7 +2,6 @@
 
 #include <utility>
 
-#include "export_dialog.h"
 #include "h2core/unit.h"
 #include "h2export/unit_export.h"
 #include "image_store.h"
@@ -78,7 +77,8 @@ void UnitBrowser::exportSelection()
         return;
     }
     const std::vector<QTreeWidgetItem *> units = item->type() == GroupItem ? visibleChildren( item ) : std::vector<QTreeWidgetItem *>{ item };
-    exportToFolder( this, tr( "Choose where to export, each unit gets its own folder" ), units.size(), [&]( const size_t i, const std::filesystem::path & dir ) {
-        h2::exportUnit( _store->data(), _store->palette(), unitOf( units[i] ), _view->variant(), dir );
-    } );
+    exportItems( tr( "Choose where to export, each unit gets its own folder" ), units,
+                 [this]( const QTreeWidgetItem * unit, const std::filesystem::path & dir, const h2::ExportOptions & options ) {
+                     h2::exportUnit( _store->data(), _store->palette(), unitOf( unit ), _view->variant(), dir, options );
+                 } );
 }

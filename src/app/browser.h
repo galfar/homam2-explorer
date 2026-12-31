@@ -5,7 +5,12 @@
 #include <QTreeWidget>
 #include <QWidget>
 
+#include <filesystem>
+#include <functional>
+
+#include "export_names.h"
 #include "gallery.h"
+#include "h2export/export_options.h"
 
 class ImageView;
 class QLabel;
@@ -30,6 +35,9 @@ public:
     // Asks where to save the selected item.
     virtual void exportSelection() = 0;
 
+    // The name in 'options' is not used, because each item gets its own. The title of the tab is the title of this window.
+    void setExportOptions( ExportNaming naming, const h2::ExportOptions & options );
+
     QTreeWidget * tree() const
     {
         return _tree;
@@ -51,6 +59,13 @@ protected:
     // The gallery items must match visibleChildren() of the selected item, so that a double click finds the right one.
     void showGallery( std::vector<GalleryItem> items, const QString & info );
     void showView( const QString & info );
+
+    // Asks for a folder and calls 'exportItem' for each item, with the folder and the options for it.
+    void exportItems( const QString & title, const std::vector<QTreeWidgetItem *> & items,
+                      const std::function<void( const QTreeWidgetItem *, const std::filesystem::path &, const h2::ExportOptions & )> & exportItem );
+
+    // For the name of a single file. Empty if files are named after the source.
+    QString exportNameOf( const QTreeWidgetItem * item ) const;
 
     // The children that the filter has not hidden.
     static std::vector<QTreeWidgetItem *> visibleChildren( const QTreeWidgetItem * item );
@@ -74,4 +89,6 @@ private:
     QLabel * _info;
     ZoomSlider * _zoom;
     QSplitter * _splitter;
+    ExportNaming _exportNaming = ExportNaming::Source;
+    h2::ExportOptions _exportOptions;
 };

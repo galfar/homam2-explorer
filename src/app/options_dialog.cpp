@@ -100,6 +100,10 @@ OptionsDialog::OptionsDialog( const Options & options, QWidget * parent )
     , _background( new QComboBox )
     , _colorButton( new QPushButton( tr( "&Color…" ) ) )
     , _fit( new QCheckBox( tr( "&Fit pictures into the view" ) ) )
+    , _naming( new QComboBox )
+    , _namingExample( new QLabel )
+    , _sheets( new QComboBox )
+    , _cells( new QComboBox )
 {
     setWindowTitle( tr( "Options" ) );
     const QSize size = QSettings().value( sizeKey ).toSize();
@@ -109,6 +113,7 @@ OptionsDialog::OptionsDialog( const Options & options, QWidget * parent )
     addPage( tr( "Units" ), createUnitsPage() );
     addPage( tr( "Sound and music" ), createSoundPage() );
     addPage( tr( "Display" ), createDisplayPage() );
+    addPage( tr( "Export" ), createExportPage() );
     _categories->setFixedWidth( 140 );
     connect( _categories, &QListWidget::currentRowChanged, _pages, &QStackedWidget::setCurrentIndex );
     _categories->setCurrentRow( 0 );
@@ -277,6 +282,39 @@ QWidget * OptionsDialog::createDisplayPage()
     return page;
 }
 
+QWidget * OptionsDialog::createExportPage()
+{
+    auto * page = new QWidget;
+    auto * form = createForm( page );
+
+    _naming->setObjectName( "naming" );
+    _naming->addItem( tr( "Short, from the game data" ), static_cast<int>( ExportNaming::Source ) );
+    _naming->addItem( tr( "Tab and path in the tree" ), static_cast<int>( ExportNaming::TreePath ) );
+    _naming->addItem( tr( "Folders like in the tree" ), static_cast<int>( ExportNaming::TreeFolders ) );
+    connect( _naming, &QComboBox::currentIndexChanged, this, &OptionsDialog::updateControls );
+    form->addRow( tr( "File &names" ), _naming );
+    _namingExample->setObjectName( "namingExample" );
+    _namingExample->setWordWrap( true );
+    form->addRow( QString{}, _namingExample );
+
+    _sheets->setObjectName( "sheets" );
+    _sheets->addItem( tr( "A file for each frame" ), false );
+    _sheets->addItem( tr( "One sheet with all frames" ), true );
+    form->addRow( tr( "&Sprites and tiles" ), _sheets );
+
+    _cells->setObjectName( "cells" );
+    _cells->addItem( tr( "As large as each frame" ), static_cast<int>( h2::CellSize::Original ) );
+    _cells->addItem( tr( "All with the same height" ), static_cast<int>( h2::CellSize::SameHeight ) );
+    _cells->addItem( tr( "All with the same size" ), static_cast<int>( h2::CellSize::SameSize ) );
+    form->addRow( tr( "Cells of s&heets" ), _cells );
+
+    auto * hint = new QLabel( tr( "Units are always exported as a sheet. Equal cells are for engines that need a regular grid. They fit the largest frame, and "
+                                  "animations do not jump in them." ) );
+    hint->setWordWrap( true );
+    form->addRow( QString{}, hint );
+    return page;
+}
+
 void OptionsDialog::setOptions( const Options & options )
 {
     _gameDir = options.gameFolder;
@@ -296,6 +334,9 @@ void OptionsDialog::setOptions( const Options & options )
     _color = options.background.isValid() ? options.background : QColor( Qt::gray );
     _background->setCurrentIndex( options.background.isValid() ? 1 : 0 );
     _fit->setChecked( options.fitsPictures );
+    _naming->setCurrentIndex( _naming->findData( static_cast<int>( options.exportNaming ) ) );
+    _sheets->setCurrentIndex( _sheets->findData( options.exportsSheets ) );
+    _cells->setCurrentIndex( _cells->findData( static_cast<int>( options.sheetCells ) ) );
     updateFolders();
     updateControls();
 }
@@ -317,6 +358,9 @@ Options OptionsDialog::options() const
     options.midiTitles = static_cast<Options::Version>( _midiTitles->currentData().toInt() );
     options.background = _background->currentIndex() == 0 ? QColor{} : _color;
     options.fitsPictures = _fit->isChecked();
+    options.exportNaming = static_cast<ExportNaming>( _naming->currentData().toInt() );
+    options.exportsSheets = _sheets->currentData().toBool();
+    options.sheetCells = static_cast<h2::CellSize>( _cells->currentData().toInt() );
     return options;
 }
 
@@ -435,6 +479,12 @@ void OptionsDialog::updateFolders()
 void OptionsDialog::updateControls()
 {
     _pause->setEnabled( _repeat->isChecked() );
+
+    const auto naming = static_cast<ExportNaming>( _naming->currentData().toInt() );
+    const QString example = naming == ExportNaming::Source     ? "archer/archer.png"
+                            : naming == ExportNaming::TreePath ? "Units - Knight - Archer/Units - Knight - Archer.png"
+                                                               : "Units/Knight/Archer/Archer.png";
+    _namingExample->setText( tr( "For example %1" ).arg( QDir::toNativeSeparators( example ) ) );
 
     QPixmap sample( _colorButton->iconSize() );
     sample.fill( _color );

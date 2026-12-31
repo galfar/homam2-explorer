@@ -9,6 +9,7 @@
 
 #include <zlib.h>
 
+#include "export_names.h"
 #include "file_io.h"
 
 namespace fs = std::filesystem;
@@ -310,7 +311,7 @@ namespace h2
             const std::vector<uint8_t> frame = encoder.encode( video.image(), video.palette(), isKey );
             writeChunk( "00dc", frame.data(), frame.size(), isKey ? keyFrameFlag : 0 );
             if ( riff.bytes().size() > 0x7F000000 ) {
-                throw std::runtime_error( path.string() + ": the video is too long for this format" );
+                throw std::runtime_error( path.u8string() + ": the video is too long for this format" );
             }
         }
         riff.end( contents );
@@ -322,11 +323,11 @@ namespace h2
         detail::writeFile( path, riff.bytes().data(), riff.bytes().size() );
     }
 
-    fs::path exportMedia( const MediaFile & file, const fs::path & dir )
+    fs::path exportMedia( const MediaFile & file, const fs::path & dir, const ExportOptions & options )
     {
         const auto prepare = [&]( const std::string & extension ) {
             fs::create_directories( dir );
-            return dir / fs::u8path( file.id + extension );
+            return dir / fs::u8path( detail::exportFileName( options, file.id, {}, extension ) );
         };
         switch ( file.kind ) {
         case MediaKind::Sound: {

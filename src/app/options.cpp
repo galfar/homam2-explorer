@@ -5,6 +5,7 @@
 
 #include <QDir>
 #include <QSettings>
+#include <QStringList>
 
 #include "h2core/fheroes2_folder.h"
 #include "midi_player.h"
@@ -25,6 +26,14 @@ namespace
     constexpr const char * midiTitlesKey = "sound/midiTitles";
     constexpr const char * backgroundKey = "display/background";
     constexpr const char * fitKey = "display/fitPictures";
+
+    constexpr const char * namingKey = "export/naming";
+    constexpr const char * sheetsKey = "export/spriteSheets";
+    constexpr const char * cellsKey = "export/sheetCells";
+
+    // In the order of the enumerations. Anything else means the first one.
+    const QStringList namings = { "source", "treePath", "treeFolders" };
+    const QStringList cellSizes = { "original", "sameHeight", "sameSize" };
 
     constexpr const char * original = "original";
     constexpr const char * corrected = "corrected";
@@ -47,6 +56,12 @@ namespace
     void writeVersion( QSettings & settings, const char * key, const Options::Version version )
     {
         settings.setValue( key, version == Options::Version::Original ? original : version == Options::Version::Corrected ? corrected : automatic );
+    }
+
+    template <typename Enum>
+    Enum readChoice( const QSettings & settings, const char * key, const QStringList & names )
+    {
+        return static_cast<Enum>( std::max( 0, static_cast<int>( names.indexOf( settings.value( key ).toString() ) ) ) );
     }
 
     std::vector<std::filesystem::path> foldersOf( const QString & gameFolder, const QString & chosenFheroes2 )
@@ -83,6 +98,10 @@ Options Options::load()
         options.background = QColor( color );
     }
     options.fitsPictures = settings.value( fitKey, options.fitsPictures ).toBool();
+
+    options.exportNaming = readChoice<ExportNaming>( settings, namingKey, namings );
+    options.exportsSheets = settings.value( sheetsKey, options.exportsSheets ).toBool();
+    options.sheetCells = readChoice<h2::CellSize>( settings, cellsKey, cellSizes );
     return options;
 }
 
@@ -102,6 +121,9 @@ void Options::save() const
     writeVersion( settings, midiTitlesKey, midiTitles );
     settings.setValue( backgroundKey, background.isValid() ? background.name() : QString( checkerboard ) );
     settings.setValue( fitKey, fitsPictures );
+    settings.setValue( namingKey, namings.at( static_cast<int>( exportNaming ) ) );
+    settings.setValue( sheetsKey, exportsSheets );
+    settings.setValue( cellsKey, cellSizes.at( static_cast<int>( sheetCells ) ) );
 }
 
 void Options::saveGameFolder( const QString & dir )

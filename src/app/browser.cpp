@@ -9,6 +9,7 @@
 #include <QStackedWidget>
 #include <QVBoxLayout>
 
+#include "export_dialog.h"
 #include "timing.h"
 #include "tree_filter.h"
 #include "zoom_slider.h"
@@ -81,6 +82,37 @@ void Browser::showView( const QString & info )
     _info->setText( info );
     _stack->setCurrentWidget( _view );
     _zoom->control( false );
+}
+
+void Browser::setExportOptions( const ExportNaming naming, const h2::ExportOptions & options )
+{
+    _exportNaming = naming;
+    _exportOptions = options;
+}
+
+QString Browser::exportNameOf( const QTreeWidgetItem * item ) const
+{
+    return _exportNaming == ExportNaming::Source ? QString{} : ( QStringList{ toFileName( windowTitle() ) } + exportPath( item ) ).join( " - " );
+}
+
+void Browser::exportItems( const QString & title, const std::vector<QTreeWidgetItem *> & items,
+                           const std::function<void( const QTreeWidgetItem *, const std::filesystem::path &, const h2::ExportOptions & )> & exportItem )
+{
+    exportToFolder( this, title, items.size(), [&]( const size_t i, const std::filesystem::path & dir ) {
+        std::filesystem::path folder = dir;
+        h2::ExportOptions options = _exportOptions;
+        if ( _exportNaming == ExportNaming::TreeFolders ) {
+            QStringList path = exportPath( items[i] );
+            options.name = path.takeLast().toStdString();
+            for ( const QString & group : QStringList{ toFileName( windowTitle() ) } + path ) {
+                folder /= std::filesystem::u8path( group.toStdString() );
+            }
+        }
+        else {
+            options.name = exportNameOf( items[i] ).toStdString();
+        }
+        exportItem( items[i], folder, options );
+    } );
 }
 
 std::vector<QTreeWidgetItem *> Browser::visibleChildren( const QTreeWidgetItem * item )

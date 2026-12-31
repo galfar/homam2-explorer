@@ -174,6 +174,9 @@ MainWindow::MainWindow( const QString & cachePath, QWidget * parent )
     _tabs->addTab( _videos, tr( "Videos" ) );
     _tabs->addTab( _sprites, tr( "Sprites" ) );
     _tabs->addTab( _tiles, tr( "Tiles" ) );
+    for ( int i = 0; i < _tabs->count(); ++i ) {
+        _tabs->widget( i )->setWindowTitle( _tabs->tabText( i ) ); // for the names of exported files
+    }
     _pages->addWidget( start );
     _pages->addWidget( _progressPage );
     _pages->addWidget( _tabs );
@@ -221,6 +224,7 @@ MainWindow::MainWindow( const QString & cachePath, QWidget * parent )
     applyFitting();
     applyUnitOptions();
     applySoundOptions();
+    applyExportOptions();
 
     // A click is known before the tab changes, so that the time to lay it out counts too.
     connect( _tabs, &QTabWidget::tabBarClicked, this, [this]( const int index ) {
@@ -447,6 +451,7 @@ void MainWindow::applyOptions( const Options & options )
     }
     applyUnitOptions();
     applySoundOptions();
+    applyExportOptions();
 }
 
 void MainWindow::applyBackground()
@@ -493,6 +498,16 @@ void MainWindow::applySoundOptions()
     _music->view()->setSoundFont( soundFont );
     if ( _store != nullptr ) {
         _music->setTitles( h2::musicCatalog( _store->data(), variantOf( _options.midiTitles ) ) );
+    }
+}
+
+void MainWindow::applyExportOptions()
+{
+    h2::ExportOptions options;
+    options.cells = _options.sheetCells;
+    options.asSheet = _options.exportsSheets;
+    for ( Browser * browser : _tabs->findChildren<Browser *>() ) {
+        browser->setExportOptions( _options.exportNaming, options );
     }
 }
 

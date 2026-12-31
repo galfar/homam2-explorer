@@ -4,6 +4,7 @@
 #include <utility>
 #include <vector>
 
+#include "export_names.h"
 #include "file_io.h"
 #include "h2export/image_export.h"
 #include "json_writer.h"
@@ -11,7 +12,8 @@
 
 namespace h2
 {
-    std::filesystem::path exportAsset( SpriteCache & sprites, const Palette & palette, const Asset & asset, const std::filesystem::path & dir )
+    std::filesystem::path exportAsset( SpriteCache & sprites, const Palette & palette, const Asset & asset, const std::filesystem::path & dir,
+                                       const ExportOptions & options )
     {
         // Everything is drawn before the first file is written.
         std::vector<std::pair<std::string, RgbaImage>> files;
@@ -32,7 +34,8 @@ namespace h2
             Image image;
             for ( int step = 0; step < steps; ++step ) {
                 image = compose( picture, sprites, step );
-                names.push_back( asset.id + "-" + picture.name + ( steps > 1 ? "-" + detail::paddedNumber( static_cast<size_t>( step ) ) : std::string{} ) + ".png" );
+                const std::string number = steps > 1 ? "-" + detail::paddedNumber( static_cast<size_t>( step ) ) : std::string{};
+                names.push_back( detail::exportFileName( options, asset.id, picture.name + number, ".png" ) );
                 files.emplace_back( names.back(), toRgba( image, palette ) );
             }
 
@@ -53,12 +56,12 @@ namespace h2
         json.endArray();
         json.endObject();
 
-        const std::filesystem::path target = dir / asset.id;
+        const std::filesystem::path target = dir / std::filesystem::u8path( options.name.empty() ? asset.id : options.name );
         std::filesystem::create_directories( target );
         for ( const auto & [name, image] : files ) {
-            writePng( target / name, image );
+            writePng( target / std::filesystem::u8path( name ), image );
         }
-        detail::writeFile( target / ( asset.id + ".json" ), json.text().data(), json.text().size() );
+        detail::writeFile( target / std::filesystem::u8path( detail::exportFileName( options, asset.id, {}, ".json" ) ), json.text().data(), json.text().size() );
         return target;
     }
 }

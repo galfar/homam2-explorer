@@ -16,7 +16,7 @@ namespace h2::detail
         file.write( static_cast<const char *>( data ), static_cast<std::streamsize>( size ) );
         file.close();
         if ( !file ) {
-            throw std::runtime_error( path.string() + ": cannot write the file" );
+            throw std::runtime_error( path.u8string() + ": cannot write the file" );
         }
     }
 

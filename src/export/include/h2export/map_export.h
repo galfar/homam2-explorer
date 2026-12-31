@@ -5,6 +5,7 @@
 #include "h2core/image.h"
 #include "h2core/map.h"
 #include "h2core/sprite_cache.h"
+#include "h2export/export_options.h"
 
 namespace h2
 {
@@ -12,5 +13,6 @@ namespace h2
     // a small one with a pixel for each tile (ID-overview.png), and its texts, rules and objects (ID.json).
     // The JSON file also has all that is needed to draw the map from the pictures in ID-terrain.png and ID-sprites.png.
     // ID.tmj has the same for the Tiled editor.
-    std::filesystem::path exportMap( SpriteCache & sprites, const Palette & palette, const Map & map, const std::filesystem::path & dir );
+    std::filesystem::path exportMap( SpriteCache & sprites, const Palette & palette, const Map & map, const std::filesystem::path & dir,
+                                     const ExportOptions & options = {} );
 }

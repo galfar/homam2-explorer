@@ -2,10 +2,22 @@
 
 #include <utility>
 
-#include "export_dialog.h"
+#include <QFileInfo>
+
 #include "h2export/media_export.h"
 #include "media_picture.h"
 #include "media_view.h"
+
+namespace
+{
+    void setTitle( QTreeWidgetItem * item, const h2::MediaFile & file )
+    {
+        const QString title = QString::fromStdString( file.title );
+        item->setText( 0, title );
+        // Some have only their file name. An exported one gets another extension.
+        item->setData( 0, exportNameRole, file.title == file.file ? QFileInfo( title ).completeBaseName() : QString{} );
+    }
+}
 
 MediaBrowser::MediaBrowser( QWidget * parent )
     : MediaBrowser( new MediaView, parent )
@@ -30,7 +42,8 @@ void MediaBrowser::setContents( FileCache * cache, std::vector<h2::MediaGroup> c
     for ( const h2::MediaGroup & group : _catalog ) {
         auto * groupItem = new QTreeWidgetItem( tree(), { QString::fromStdString( group.title ) }, GroupItem );
         for ( const h2::MediaFile & file : group.files ) {
-            auto * item = new QTreeWidgetItem( groupItem, { QString::fromStdString( file.title ) }, FirstOwnItem );
+            auto * item = new QTreeWidgetItem( groupItem, FirstOwnItem );
+            setTitle( item, file );
             item->setToolTip( 0, QString::fromStdString( file.file ) );
         }
     }
@@ -49,7 +62,7 @@ void MediaBrowser::setTitles( const std::vector<h2::MediaGroup> & catalog )
             h2::MediaFile & file = _catalog[i].files[k];
             if ( const h2::MediaFile * other = h2::findMedia( catalog, file.id ); other != nullptr && other->title != file.title ) {
                 file.title = other->title;
-                group->child( static_cast<int>( k ) )->setText( 0, QString::fromStdString( file.title ) );
+                setTitle( group->child( static_cast<int>( k ) ), file );
                 isChanged = true;
             }
         }
@@ -117,6 +130,6 @@ void MediaBrowser::exportSelection()
         return;
     }
     const std::vector<QTreeWidgetItem *> items = item->type() == GroupItem ? visibleChildren( item ) : std::vector<QTreeWidgetItem *>{ item };
-    exportToFolder( this, tr( "Choose where to export" ), items.size(),
-                    [&]( const size_t i, const std::filesystem::path & dir ) { h2::exportMedia( fileOf( items[i] ), dir ); } );
+    exportItems( tr( "Choose where to export" ), items,
+                 [this]( const QTreeWidgetItem * file, const std::filesystem::path & dir, const h2::ExportOptions & options ) { h2::exportMedia( fileOf( file ), dir, options ); } );
 }

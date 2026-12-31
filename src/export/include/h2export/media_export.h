@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "h2core/media.h"
+#include "h2export/export_options.h"
 
 namespace h2
 {
@@ -20,5 +21,5 @@ namespace h2
 
     // Saves a file in a common format inside 'dir' and returns its path: sounds as WAV, videos as AVI, and music as MIDI
     // or, if it is a recording, as it is.
-    std::filesystem::path exportMedia( const MediaFile & file, const std::filesystem::path & dir );
+    std::filesystem::path exportMedia( const MediaFile & file, const std::filesystem::path & dir, const ExportOptions & options = {} );
 }

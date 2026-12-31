@@ -82,7 +82,7 @@ If you have fheroes2 too, its maps and those you made with its map editor are in
 in the game folder. If yours is somewhere else, for example unpacked from a ZIP file, choose it in the options.
 
 "Options…" in the File menu has the folders of the game and fheroes2, the speed of the unit animations, how sounds and music
-play, and the background of the pictures. "Apply" shows the effect while the dialog stays open.
+play, the background of the pictures, and how exports are named and laid out. "Apply" shows the effect while the dialog stays open.
 
 If something goes wrong, look into the log file. It is `%LOCALAPPDATA%\galfar.github.io\HoMaM2 Explorer\h2explorer.log` on
 Windows and `~/.local/share/galfar.github.io/HoMaM2 Explorer/h2explorer.log` on Linux.
@@ -149,6 +149,31 @@ and also enables the tests that check against real game data. Game files are onl
 The tests also work with the free demo of the game, which is what the automatic builds use.
 `external/fheroes2/script/demo` has scripts to download it.
 
+## Export options
+
+The options have a page for exports from the program. `h2x` always uses the first choice of each.
+
+File names:
+
+- **Short, from the game data**: `archer/archer.png`, `GOBLIN/001.png`
+- **Tab and path in the tree**: `Units - Knight - Archer/Units - Knight - Archer.png`,
+  `Sprites - Units - Barbarian - Goblin/Sprites - Units - Barbarian - Goblin - Frame 001.png`
+- **Folders like in the tree**: `Units/Knight/Archer/Archer.png`
+
+If items next to each other have the same name, the second one gets a "(2)". Unlike the short names, the other two do not say
+whether a unit is the original or the one corrected by fheroes2, so one replaces the other in the same folder.
+
+Sprites and tiles are saved as a file for each frame, or as one sheet for each file of the game, together with a JSON file.
+Units always are a sheet. The cells of sheets can be:
+
+- **As large as each frame**, which wastes no space.
+- **All with the same height**, so that all rows are equally high.
+- **All with the same size**, a grid without gaps for engines that only know the size of the cells. In the JSON file, `cell` is
+  their width and height, and `columns` how many are in a row.
+
+Equal cells fit the largest frame without its empty borders, and the unit stands at the same place in each, so animations do not
+jump. Tiny specks far away from a unit, which a few original pictures have by mistake, are left out.
+
 ## Exported units
 
 Each unit gets a folder with a sprite sheet (PNG), its sounds (WAV) and a JSON file with stats and animations:
@@ -157,6 +182,9 @@ Each unit gets a folder with a sprite sheet (PNG), its sounds (WAV) and a JSON f
 - `animations` refer to `frames` by index. While a unit walks, its position is part of the offsets.
   Subtract `shiftX` from them to show it walking on the spot.
 - `timing` has the milliseconds for a move by one tile (`moveMs`) and for a shot (`shootMs`).
+
+Sheets of sprites and tiles have the same `frames`. `source` is the file in the game data, and `firstFrame` the number that the
+first one has there.
 
 ## Exported spells, artifacts and map objects
 

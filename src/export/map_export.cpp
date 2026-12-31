@@ -3,6 +3,7 @@
 #include <string>
 #include <vector>
 
+#include "export_names.h"
 #include "file_io.h"
 #include "h2core/asset.h"
 #include "h2core/map_painter.h"
@@ -13,13 +14,14 @@
 
 namespace h2
 {
-    std::filesystem::path exportMap( SpriteCache & sprites, const Palette & palette, const Map & map, const std::filesystem::path & dir )
+    std::filesystem::path exportMap( SpriteCache & sprites, const Palette & palette, const Map & map, const std::filesystem::path & dir,
+                                     const ExportOptions & options )
     {
         // Drawn before the first file is written.
         const MapPainter painter( map, sprites );
         const Image image = painter.draw( 0, 0, painter.size(), painter.size() );
         const MapScene scene = painter.scene();
-        const detail::MapSheets sheets = detail::makeMapSheets( scene, map.id );
+        const detail::MapSheets sheets = detail::makeMapSheets( scene, map.id, options );
 
         detail::JsonWriter json;
         json.beginObject();
@@ -83,14 +85,17 @@ namespace h2
         json.endObject();
         json.endObject();
 
-        const std::filesystem::path target = dir / map.id;
+        const std::filesystem::path target = dir / std::filesystem::u8path( options.name.empty() ? map.id : options.name );
+        const auto pathOf = [&]( const std::string & part, const std::string & extension ) {
+            return target / std::filesystem::u8path( detail::exportFileName( options, map.id, part, extension ) );
+        };
         std::filesystem::create_directories( target );
-        writePng( target / ( map.id + ".png" ), image, palette );
-        writePng( target / ( map.id + "-overview.png" ), drawOverview( map ), palette );
-        writePng( target / sheets.terrainFile, sheets.terrain, palette );
-        writePng( target / sheets.spritesFile, sheets.sprites, palette );
-        detail::writeTiledMap( target / ( map.id + ".tmj" ), map, scene, sheets );
-        detail::writeFile( target / ( map.id + ".json" ), json.text().data(), json.text().size() );
+        writePng( pathOf( {}, ".png" ), image, palette );
+        writePng( pathOf( "overview", ".png" ), drawOverview( map ), palette );
+        writePng( target / std::filesystem::u8path( sheets.terrainFile ), sheets.terrain, palette );
+        writePng( target / std::filesystem::u8path( sheets.spritesFile ), sheets.sprites, palette );
+        detail::writeTiledMap( pathOf( {}, ".tmj" ), map, scene, sheets );
+        detail::writeFile( pathOf( {}, ".json" ), json.text().data(), json.text().size() );
         return target;
     }
 }

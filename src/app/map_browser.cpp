@@ -7,7 +7,6 @@
 
 #include <QDir>
 
-#include "export_dialog.h"
 #include "file_cache.h"
 #include "h2export/map_export.h"
 #include "image_store.h"
@@ -112,7 +111,8 @@ void MapBrowser::exportSelection()
         return;
     }
     const std::vector<QTreeWidgetItem *> items = item->type() == GroupItem ? visibleChildren( item ) : std::vector<QTreeWidgetItem *>{ item };
-    exportToFolder( this, tr( "Choose where to export, each map gets its own folder" ), items.size(), [&]( const size_t i, const std::filesystem::path & dir ) {
-        h2::exportMap( _store->sprites(), _store->palette(), h2::loadMap( mapOf( items[i] ).path ), dir );
-    } );
+    exportItems( tr( "Choose where to export, each map gets its own folder" ), items,
+                 [this]( const QTreeWidgetItem * map, const std::filesystem::path & dir, const h2::ExportOptions & options ) {
+                     h2::exportMap( _store->sprites(), _store->palette(), h2::loadMap( mapOf( map ).path ), dir, options );
+                 } );
 }

@@ -6,6 +6,7 @@
 
 #include "h2core/game_data.h"
 #include "h2core/image.h"
+#include "h2export/export_options.h"
 
 namespace h2
 {
@@ -16,8 +17,9 @@ namespace h2
     void writePng( const std::filesystem::path & path, const Image & image, const Palette & palette );
 
     // Writes every image of an ICN, TIL or BMP file as DIR/NAME/000.png, 001.png and so on.
-    // Empty images are left out, but keep their number. Returns the number of files written.
+    // Empty images are left out, but keep their number. As a sheet, they are all in DIR/NAME/NAME.png, and DIR/NAME/NAME.json
+    // says where. Returns the number of images written.
     // With 'count', only that many images are written, beginning with 'first'.
-    size_t exportImages( const GameData & data, const Palette & palette, const std::string & file, const std::filesystem::path & dir, size_t first = 0,
-                         size_t count = static_cast<size_t>( -1 ) );
+    size_t exportImages( const GameData & data, const Palette & palette, const std::string & file, const std::filesystem::path & dir,
+                         const ExportOptions & options = {}, size_t first = 0, size_t count = static_cast<size_t>( -1 ) );
 }

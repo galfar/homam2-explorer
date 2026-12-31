@@ -103,6 +103,7 @@ private:
     void applyFitting();
     void applyUnitOptions();
     void applySoundOptions();
+    void applyExportOptions();
     h2::Variant variantOf( Options::Version version ) const;
     void listMapsAgain();
     void beginProgress( const QString & dir );
