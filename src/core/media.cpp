@@ -268,7 +268,7 @@ namespace h2
         return catalog.finish( true );
     }
 
-    std::vector<MediaGroup> musicCatalog( const GameData & data )
+    std::vector<MediaGroup> musicCatalog( const GameData & data, const Variant variant )
     {
         const std::string recorded = "Recorded music";
         const std::string midi = "MIDI, The Succession Wars";
@@ -291,9 +291,12 @@ namespace h2
         for ( size_t i = data.archives().size(); i-- > 0; ) {
             const AggArchive & archive = data.archives()[i];
             const bool isExpansion = i + 1 < data.archives().size();
+            // The files are in the order of the expansion there too, and the game plays them like that. fheroes2 assigns them to
+            // other castles, because it regards this as a mistake.
+            const bool hasOrderOfExpansion = isExpansion || variant == Variant::Original;
             std::map<std::string, std::string> titles;
             for ( int track = MUS::BATTLE1; track < MUS::UNKNOWN; ++track ) {
-                if ( const int id = XMI::FromMUS( track, isExpansion ); id != XMI::UNKNOWN ) {
+                if ( const int id = XMI::FromMUS( track, hasOrderOfExpansion ); id != XMI::UNKNOWN ) {
                     std::string & title = titles[XMI::GetString( id )];
                     title += ( title.empty() ? "" : " / " ) + trackTitle( track );
                 }

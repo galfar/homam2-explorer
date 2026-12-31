@@ -300,6 +300,9 @@ The audio device is freed when a tab is hidden, because some systems let only on
 - **MIDI needs a SoundFont**: the one from the options, else `files/soundfonts` of an installed fheroes2, which has just the
   instruments of this game, else `SDL_SOUNDFONTS` or the default of the system. On Windows that is `gm.dls`, the instruments
   that Windows itself plays MIDI with. The FluidSynth from vcpkg can read such files.
+- **The castles' MIDI music in The Succession Wars has two sets of titles.** The original game plays the files in the order that
+  The Price of Loyalty has too. `XMI::FromMUS()` of fheroes2 regards that as a mistake and assigns them to other castles, which
+  match the recordings of the CD. `h2::musicCatalog()` gets a `Variant` for this, and always the order of the expansion for `Original`.
 - **The volume** follows the same curve as in fheroes2. Sounds are converted to floating point for it, because the 8 bits they
   have are too few to make them quieter without noise.
 - **Headers with `Q_OBJECT` must not include `<filesystem>` first.** `moc` of Qt 6.2 fails with a parse error then.

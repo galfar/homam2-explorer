@@ -6,6 +6,7 @@
 #include <set>
 #include <stdexcept>
 #include <string>
+#include <tuple>
 #include <vector>
 
 #include "check.h"
@@ -107,6 +108,23 @@ int main()
         const std::vector<h2::MediaGroup> music = h2::musicCatalog( data );
         const std::vector<const h2::MediaFile *> tracks = allFiles( music, ids );
         CHECK( !tracks.empty() );
+        // The castles of The Succession Wars. fheroes2 has other titles, but only for these.
+        const std::vector<h2::MediaGroup> fheroes2Music = h2::musicCatalog( data, h2::Variant::Fheroes2 );
+        std::set<std::string> castles;
+        for ( const auto & [id, title, fheroes2Title] :
+              { std::tuple{ "music-midi0005", "Sorceress Castle", "Sorceress Castle / Warlock Castle" },
+                std::tuple{ "music-midi0006", "Warlock Castle", "Necromancer Castle" },
+                std::tuple{ "music-midi0007", "Necromancer Castle", "Barbarian Castle" }, std::tuple{ "music-midi0008", "Knight Castle", "Wizard Castle" },
+                std::tuple{ "music-midi0009", "Barbarian Castle", "Knight Castle" }, std::tuple{ "music-midi0010", "Wizard Castle", "MIDI0010.XMI" } } ) {
+            const h2::MediaFile * file = h2::findMedia( music, id );
+            const h2::MediaFile * fheroes2File = h2::findMedia( fheroes2Music, id );
+            CHECK( file != nullptr && file->title == title );
+            CHECK( fheroes2File != nullptr && fheroes2File->title == fheroes2Title );
+            castles.insert( id );
+        }
+        for ( const h2::MediaFile * file : tracks ) {
+            CHECK( castles.count( file->id ) == 1 || h2::findMedia( fheroes2Music, file->id )->title == file->title );
+        }
         for ( const h2::MediaFile * file : tracks ) {
             const h2::Music track = h2::loadMusic( *file );
             CHECK( track.extension == ".mp3" || ( track.seconds > 1 && track.seconds < 1000 ) );

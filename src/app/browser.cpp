@@ -104,6 +104,11 @@ void Browser::clearFilter()
     _filter->clear();
 }
 
+void Browser::refresh()
+{
+    applyFilter( _filter->text() );
+}
+
 void Browser::applyFilter( const QString & text )
 {
     const StepTiming timing( "Filter by " + text );

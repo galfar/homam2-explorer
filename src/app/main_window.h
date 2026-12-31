@@ -5,6 +5,7 @@
 #include <QElapsedTimer>
 #include <QMainWindow>
 
+#include "h2core/game_data.h"
 #include "options.h"
 
 class AssetBrowser;
@@ -102,6 +103,7 @@ private:
     void applyFitting();
     void applyUnitOptions();
     void applySoundOptions();
+    h2::Variant variantOf( Options::Version version ) const;
     void listMapsAgain();
     void beginProgress( const QString & dir );
     void endProgress();

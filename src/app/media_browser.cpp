@@ -40,6 +40,29 @@ void MediaBrowser::setContents( FileCache * cache, std::vector<h2::MediaGroup> c
     }
 }
 
+void MediaBrowser::setTitles( const std::vector<h2::MediaGroup> & catalog )
+{
+    bool isChanged = false;
+    for ( size_t i = 0; i < _catalog.size(); ++i ) {
+        QTreeWidgetItem * group = tree()->topLevelItem( static_cast<int>( i ) );
+        for ( size_t k = 0; k < _catalog[i].files.size(); ++k ) {
+            h2::MediaFile & file = _catalog[i].files[k];
+            if ( const h2::MediaFile * other = h2::findMedia( catalog, file.id ); other != nullptr && other->title != file.title ) {
+                file.title = other->title;
+                group->child( static_cast<int>( k ) )->setText( 0, QString::fromStdString( file.title ) );
+                isChanged = true;
+            }
+        }
+    }
+    if ( !isChanged ) {
+        return;
+    }
+    if ( const QTreeWidgetItem * item = tree()->currentItem(); item != nullptr && item->type() != GroupItem ) {
+        _view->setTitle( item->text( 0 ) );
+    }
+    refresh();
+}
+
 const h2::MediaFile & MediaBrowser::fileOf( const QTreeWidgetItem * item ) const
 {
     // The tree has the same structure as the catalog.

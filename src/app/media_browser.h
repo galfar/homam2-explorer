@@ -19,6 +19,9 @@ public:
     // The cache must outlive the browser or the next call.
     void setContents( FileCache * cache, std::vector<h2::MediaGroup> catalog );
 
+    // Takes the titles from another catalog of the same files. What is open and plays stays as it is.
+    void setTitles( const std::vector<h2::MediaGroup> & catalog );
+
     // Whether the next file of the group plays when one ends.
     void setPlaylist( bool isPlaylist )
     {

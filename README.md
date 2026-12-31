@@ -115,6 +115,9 @@ release has recordings of the CD, and as MIDI from the game archives. MIDI needs
 sounds of the instruments. The one of fheroes2 is used if it is installed, and you can choose another one in the options.
 Without any, the instruments of Windows or the default SoundFont of the system are used. The options also have the volume of
 sounds and music.
+In The Succession Wars, the original game and fheroes2 play the MIDI music of the castles differently: what is heard at the Knight
+in the game belongs to the Wizard in fheroes2. The titles follow fheroes2 if it is installed, and the options switch
+between both.
 Videos come from the `DATA` and `ANIM` folders and from `homm2.gog`, the CD image of the GOG release. "Small versions" are
 what the game showed on slow computers.
 
@@ -137,7 +140,8 @@ h2x export video-intro --data "C:\Games\HoMM 2 Gold" --out videos
 A map can also be the path of a file that is somewhere else. Maps of an installed fheroes2 are included, use `--fheroes2-dir`
 if it is not found.
 
-Add `--fheroes2` to `unit` or to the export of a unit to get the version corrected by fheroes2.
+Add `--fheroes2` to `unit` or to the export of a unit to get the version corrected by fheroes2, and to `music` to get its
+titles of the castles' MIDI music.
 
 The game folder is the one that contains `DATA`. Setting the `HOMM2_DIR` environment variable replaces `--data`,
 and also enables the tests that check against real game data. Game files are only read, never changed.

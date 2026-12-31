@@ -115,6 +115,11 @@ void MediaView::clear()
     showPosition();
 }
 
+void MediaView::setTitle( const QString & title )
+{
+    _title->setText( title );
+}
+
 void MediaView::setSoundFont( const std::filesystem::path & file )
 {
     if ( file == _soundFont ) {
@@ -147,7 +152,7 @@ void MediaView::setVolume( const int sound, const int music )
 void MediaView::open( const h2::MediaFile & file )
 {
     clear();
-    _title->setText( QString::fromStdString( file.title ) );
+    setTitle( QString::fromStdString( file.title ) );
     try {
         load( file );
     }

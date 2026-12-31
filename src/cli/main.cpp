@@ -2,6 +2,7 @@
 #include <cstdlib>
 #include <exception>
 #include <filesystem>
+#include <functional>
 #include <iomanip>
 #include <iostream>
 #include <stdexcept>
@@ -45,7 +46,8 @@ Usage:
                              --out folder (default: current). Sounds are saved as WAV, videos
                              as AVI, and music as MIDI or as it is, directly in that folder
 
-With --fheroes2, 'unit' and 'export' use a unit's sprites and animations as corrected by fheroes2.
+With --fheroes2, 'unit' and 'export' use a unit's sprites and animations as corrected by fheroes2,
+and 'music' has the titles of the castles where fheroes2 plays the MIDI music.
 
 The --data folder is the game folder, the one that contains DATA.
 The HOMM2_DIR environment variable is used if --data is not given.
@@ -191,7 +193,9 @@ The maps of an installed fheroes2 are included. If it is not found, use --fheroe
             return;
         }
 
-        for ( const auto & makeCatalog : { h2::soundCatalog, h2::musicCatalog, h2::videoCatalog } ) {
+        using MakeCatalog = std::function<std::vector<h2::MediaGroup>( const h2::GameData & )>;
+        const MakeCatalog musicCatalog = [variant]( const h2::GameData & source ) { return h2::musicCatalog( source, variant ); };
+        for ( const MakeCatalog & makeCatalog : { MakeCatalog( h2::soundCatalog ), musicCatalog, MakeCatalog( h2::videoCatalog ) } ) {
             const std::vector<h2::MediaGroup> catalog = makeCatalog( data );
             // Titles are left out, because a spell and its sound have the same.
             if ( const h2::MediaFile * file = h2::findMedia( catalog, name ); file != nullptr && ( name.find( '.' ) != std::string::npos || file->id == name ) ) {
@@ -313,7 +317,7 @@ The maps of an installed fheroes2 are included. If it is not found, use --fheroe
             listMedia( h2::soundCatalog( openGameData( gameDir ) ) );
         }
         else if ( command == "music" && positional.size() == 1 ) {
-            listMedia( h2::musicCatalog( openGameData( gameDir ) ) );
+            listMedia( h2::musicCatalog( openGameData( gameDir ), variant ) );
         }
         else if ( command == "videos" && positional.size() == 1 ) {
             listMedia( h2::videoCatalog( openGameData( gameDir ) ) );

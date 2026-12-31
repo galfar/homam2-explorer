@@ -827,7 +827,7 @@ namespace
         CHECK( isEdited );
     }
 
-    void setSprites( MainWindow & window, const Options::Sprites sprites )
+    void setSprites( MainWindow & window, const Options::Version sprites )
     {
         editOptions( window, [sprites]( const OptionsDialog & dialog ) { dialog.findChild<QComboBox *>( "sprites" )->setCurrentIndex( static_cast<int>( sprites ) ); } );
     }
@@ -859,7 +859,7 @@ namespace
     {
         Options options;
         options.fheroes2Folder = "C:/f";
-        options.sprites = Options::Sprites::Corrected;
+        options.sprites = Options::Version::Corrected;
         options.animationSpeed = 50;
         options.repeatsAnimations = false;
         options.pauseMs = 1300;
@@ -868,13 +868,14 @@ namespace
         options.soundVolume = 35;
         options.musicVolume = 0;
         options.soundFont = "C:/s.sf2";
+        options.midiTitles = Options::Version::Original;
         options.background = QColor( 10, 20, 30 );
         options.fitsPictures = true;
         options.save();
         const Options loaded = Options::load();
         CHECK( loaded.fheroes2Folder == options.fheroes2Folder && loaded.sprites == options.sprites && loaded.animationSpeed == 50 && !loaded.repeatsAnimations );
         CHECK( !loaded.playsSelected && loaded.playsNextMusic && loaded.soundFont == options.soundFont );
-        CHECK( loaded.soundVolume == 35 && loaded.musicVolume == 0 );
+        CHECK( loaded.soundVolume == 35 && loaded.musicVolume == 0 && loaded.midiTitles == Options::Version::Original );
         CHECK( loaded.pauseMs == 1300 && loaded.background == options.background && loaded.fitsPictures );
 
         // Damaged settings.
@@ -887,7 +888,7 @@ namespace
         const Options repaired = Options::load();
         CHECK( repaired.animationSpeed == Options::maximumSpeed && repaired.pauseMs == Options{}.pauseMs );
         CHECK( repaired.soundVolume == 0 && repaired.musicVolume == 100 );
-        CHECK( repaired.sprites == Options::Sprites::Automatic && !repaired.background.isValid() );
+        CHECK( repaired.sprites == Options::Version::Automatic && !repaired.background.isValid() );
         QSettings().clear();
     }
 
@@ -990,9 +991,9 @@ namespace
 
         // Corrected sprites are the default if there is a fheroes2, which the settings of this test have.
         CHECK( !isCorrected() );
-        setSprites( window, Options::Sprites::Automatic );
+        setSprites( window, Options::Version::Automatic );
         CHECK( isCorrected() );
-        setSprites( window, Options::Sprites::Original );
+        setSprites( window, Options::Version::Original );
 
         // The background and fitting apply to all tabs. The button of a tab stays as it is until the option changes.
         ImageView * image = window.sprites()->findChild<ImageView *>();
@@ -1023,7 +1024,7 @@ namespace
         } );
         CHECK( window.windowTitle() == title && window.units()->isVisible() );
         CHECK( Options::load().fheroes2Folder == QDir::cleanPath( FHEROES2_DIR ) );
-        setSprites( window, Options::Sprites::Original );
+        setSprites( window, Options::Version::Original );
     }
 
     // Choosing the folder of fheroes2 changes the list of maps at once.
@@ -1330,6 +1331,56 @@ namespace
         music->setPlaying( false );
     }
 
+    // The titles change at once, without disturbing what plays.
+    void testMidiTitles( MainWindow & window )
+    {
+        QTreeWidget * tree = window.music()->tree();
+        QTreeWidgetItem * group = findItem( tree, "MIDI, The Succession Wars" );
+        CHECK( group != nullptr );
+        if ( group == nullptr ) {
+            return;
+        }
+        const auto setTitles = [&window]( const Options::Version version ) {
+            editOptions( window, [version]( const OptionsDialog & dialog ) {
+                dialog.findChild<QComboBox *>( "midiTitles" )->setCurrentIndex( static_cast<int>( version ) );
+            } );
+        };
+        const auto findCastle = [group]() {
+            for ( int i = 0; i < group->childCount(); ++i ) {
+                if ( group->child( i )->toolTip( 0 ).compare( "MIDI0008.XMI", Qt::CaseInsensitive ) == 0 ) {
+                    return group->child( i );
+                }
+            }
+            return group->child( 0 );
+        };
+        // The default follows fheroes2, which the settings of this test have.
+        QTreeWidgetItem * castle = findCastle();
+        CHECK( Options::load().midiTitles == Options::Version::Automatic && castle->text( 0 ) == "Wizard Castle" );
+        tree->setCurrentItem( castle );
+        MediaView * music = window.music()->view();
+        music->setPlaying( true );
+        music->seek( 10 );
+        setTitles( Options::Version::Original );
+        CHECK( castle->text( 0 ) == "Knight Castle" && tree->currentItem() == castle );
+        CHECK( music->isPlaying() && music->position() >= 10 );
+        const QList<QLabel *> labels = music->findChildren<QLabel *>();
+        CHECK( std::any_of( labels.begin(), labels.end(), []( const QLabel * label ) { return label->text() == "Knight Castle"; } ) );
+        capture( window, "midi_titles" );
+
+        // A selected group and the filter follow too.
+        auto * filter = window.music()->findChild<QLineEdit *>();
+        tree->setCurrentItem( group );
+        filter->setText( "knight" );
+        const QAbstractItemModel * gallery = window.music()->findChild<Gallery *>()->model();
+        CHECK( !castle->isHidden() && gallery->rowCount() == 1 && gallery->index( 0, 0 ).data().toString() == "Knight Castle" );
+        setTitles( Options::Version::Corrected );
+        CHECK( castle->text( 0 ) == "Wizard Castle" && castle->isHidden() );
+        CHECK( gallery->rowCount() == 1 && gallery->index( 0, 0 ).data().toString() == "Knight Castle" );
+        filter->clear();
+        setTitles( Options::Version::Automatic );
+        CHECK( castle->text( 0 ) == "Wizard Castle" );
+    }
+
     // A changed volume does not start sounds again.
     void testVolume( MainWindow & window )
     {
@@ -1385,6 +1436,7 @@ namespace
             testPlaylist( window, recorded );
         }
         testSoundFont( window );
+        testMidiTitles( window );
 
         tabs->setCurrentWidget( window.videos() );
         capture( window, "videos" );
@@ -1457,7 +1509,7 @@ namespace
         CHECK( position->maximum() >= 0 );
         selectAnimation( browser, "Move" );
         CHECK( position->maximum() == 6 );
-        setSprites( window, Options::Sprites::Corrected );
+        setSprites( window, Options::Version::Corrected );
         CHECK( browser->view()->variant() == h2::Variant::Fheroes2 );
         CHECK( position->maximum() == 7 ); // still the same animation, which has one more frame now
         capture( window, "unit_swordsman_corrected" );
@@ -1483,7 +1535,7 @@ namespace
         CHECK( onSheet.convertToFormat( QImage::Format_RGBA8888 ) == store.load( "SWORDSMN.ICN" )->at( 1 ).image );
 
         // A whole race, this time original again.
-        setSprites( window, Options::Sprites::Original );
+        setSprites( window, Options::Version::Original );
         select( window, browser, "Sorceress", "units_sorceress" );
         exportTo( browser, path );
         CHECK( QDir( path ).entryList( QDir::Dirs | QDir::NoDotAndDotDot ).size() == 1 + 9 );

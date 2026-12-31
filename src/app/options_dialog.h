@@ -75,6 +75,7 @@ private:
     QRadioButton * _soundFontChosen;
     ElidedLabel * _soundFontFound;
     QLineEdit * _soundFont;
+    QComboBox * _midiTitles;
     QComboBox * _background;
     QPushButton * _colorButton;
     QCheckBox * _fit;

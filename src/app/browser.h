@@ -59,6 +59,9 @@ protected:
     void clearGallery();
     void clearFilter();
 
+    // Applies the filter again, and fills the gallery again if a group is selected. For changed texts in the tree.
+    void refresh();
+
 private:
     void applyFilter( const QString & text );
     void openGalleryItem( int row );

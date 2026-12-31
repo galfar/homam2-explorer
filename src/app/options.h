@@ -8,7 +8,8 @@
 // What the user can change in the options dialog.
 struct Options
 {
-    enum class Sprites
+    // Of something that fheroes2 corrects.
+    enum class Version
     {
         Automatic, // corrected if fheroes2 is installed
         Original,
@@ -22,7 +23,7 @@ struct Options
     QString gameFolder;
     QString fheroes2Folder; // empty: found automatically
 
-    Sprites sprites = Sprites::Automatic;
+    Version sprites = Version::Automatic;
     int animationSpeed = 100; // in percent
     bool repeatsAnimations = true; // also those that do not end as they begin, such as attacks
     int pauseMs = 700; // before such an animation starts again
@@ -32,6 +33,7 @@ struct Options
     int soundVolume = 100; // in percent, also of videos
     int musicVolume = 100;
     QString soundFont; // for MIDI, empty: found automatically
+    Version midiTitles = Version::Automatic; // of the castles in The Succession Wars
 
     QColor background; // behind single pictures, a checkerboard if invalid
     bool fitsPictures = false;

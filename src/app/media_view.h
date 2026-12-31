@@ -45,6 +45,9 @@ public:
     // Starts to play if the user wants that. Shows errors instead of throwing them.
     void open( const h2::MediaFile & file );
 
+    // Of the open file. Does not disturb it.
+    void setTitle( const QString & title );
+
     void clear();
 
     ImageView * imageView() const

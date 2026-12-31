@@ -467,9 +467,14 @@ void MainWindow::applyUnitOptions()
 {
     UnitView * view = _units->view();
     view->setAnimation( _options.animationSpeed, _options.repeatsAnimations, _options.pauseMs );
-    const bool isCorrected = _options.sprites == Options::Sprites::Corrected
-                             || ( _options.sprites == Options::Sprites::Automatic && !findFheroes2( _openedFolder, _options.fheroes2Folder ).empty() );
-    view->setVariant( isCorrected ? h2::Variant::Fheroes2 : h2::Variant::Original );
+    view->setVariant( variantOf( _options.sprites ) );
+}
+
+h2::Variant MainWindow::variantOf( const Options::Version version ) const
+{
+    const bool isCorrected = version == Options::Version::Corrected
+                             || ( version == Options::Version::Automatic && !findFheroes2( _openedFolder, _options.fheroes2Folder ).empty() );
+    return isCorrected ? h2::Variant::Fheroes2 : h2::Variant::Original;
 }
 
 void MainWindow::applySoundOptions()
@@ -486,6 +491,9 @@ void MainWindow::applySoundOptions()
         soundFont = findSoundFont( _openedFolder, _options.fheroes2Folder );
     }
     _music->view()->setSoundFont( soundFont );
+    if ( _store != nullptr ) {
+        _music->setTitles( h2::musicCatalog( _store->data(), variantOf( _options.midiTitles ) ) );
+    }
 }
 
 void MainWindow::listMapsAgain()

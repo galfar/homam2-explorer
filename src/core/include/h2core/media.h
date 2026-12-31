@@ -44,8 +44,9 @@ namespace h2
     // The sounds in the archives.
     std::vector<MediaGroup> soundCatalog( const GameData & data );
 
-    // Recorded music in the MUSIC folder, and the MIDI music in the archives.
-    std::vector<MediaGroup> musicCatalog( const GameData & data );
+    // Recorded music in the MUSIC folder, and the MIDI music in the archives. The variant decides about the titles of the
+    // castles' MIDI music in The Succession Wars: where the game plays it, or where fheroes2 does.
+    std::vector<MediaGroup> musicCatalog( const GameData & data, Variant variant = Variant::Original );
 
     // Videos in the DATA and ANIM folders, and in the CD image that the GOG release comes with.
     std::vector<MediaGroup> videoCatalog( const GameData & data );

@@ -22,6 +22,7 @@ namespace
     constexpr const char * soundVolumeKey = "sound/soundVolume";
     constexpr const char * musicVolumeKey = "sound/musicVolume";
     constexpr const char * soundFontKey = "sound/soundFont";
+    constexpr const char * midiTitlesKey = "sound/midiTitles";
     constexpr const char * backgroundKey = "display/background";
     constexpr const char * fitKey = "display/fitPictures";
 
@@ -35,6 +36,17 @@ namespace
         bool isNumber = false;
         const int number = settings.value( key ).toInt( &isNumber );
         return isNumber ? std::clamp( number, minimum, maximum ) : standard;
+    }
+
+    Options::Version readVersion( const QSettings & settings, const char * key )
+    {
+        const QString text = settings.value( key ).toString();
+        return text == original ? Options::Version::Original : text == corrected ? Options::Version::Corrected : Options::Version::Automatic;
+    }
+
+    void writeVersion( QSettings & settings, const char * key, const Options::Version version )
+    {
+        settings.setValue( key, version == Options::Version::Original ? original : version == Options::Version::Corrected ? corrected : automatic );
     }
 
     std::vector<std::filesystem::path> foldersOf( const QString & gameFolder, const QString & chosenFheroes2 )
@@ -54,8 +66,7 @@ Options Options::load()
     options.gameFolder = settings.value( gameKey ).toString();
     options.fheroes2Folder = settings.value( fheroes2Key ).toString();
 
-    const QString sprites = settings.value( spritesKey ).toString();
-    options.sprites = sprites == original ? Sprites::Original : sprites == corrected ? Sprites::Corrected : Sprites::Automatic;
+    options.sprites = readVersion( settings, spritesKey );
     options.animationSpeed = readNumber( settings, speedKey, minimumSpeed, options.animationSpeed, maximumSpeed );
     options.repeatsAnimations = settings.value( repeatKey, options.repeatsAnimations ).toBool();
     options.pauseMs = readNumber( settings, pauseKey, 0, options.pauseMs, maximumPauseMs );
@@ -65,6 +76,7 @@ Options Options::load()
     options.soundVolume = readNumber( settings, soundVolumeKey, 0, options.soundVolume, 100 );
     options.musicVolume = readNumber( settings, musicVolumeKey, 0, options.musicVolume, 100 );
     options.soundFont = settings.value( soundFontKey ).toString();
+    options.midiTitles = readVersion( settings, midiTitlesKey );
 
     // Only the form that save() writes, every other text means the checkerboard.
     if ( const QString color = settings.value( backgroundKey ).toString(); color.startsWith( '#' ) ) {
@@ -78,7 +90,7 @@ void Options::save() const
 {
     QSettings settings;
     settings.setValue( fheroes2Key, fheroes2Folder );
-    settings.setValue( spritesKey, sprites == Sprites::Original ? original : sprites == Sprites::Corrected ? corrected : automatic );
+    writeVersion( settings, spritesKey, sprites );
     settings.setValue( speedKey, animationSpeed );
     settings.setValue( repeatKey, repeatsAnimations );
     settings.setValue( pauseKey, pauseMs );
@@ -87,6 +99,7 @@ void Options::save() const
     settings.setValue( soundVolumeKey, soundVolume );
     settings.setValue( musicVolumeKey, musicVolume );
     settings.setValue( soundFontKey, soundFont );
+    writeVersion( settings, midiTitlesKey, midiTitles );
     settings.setValue( backgroundKey, background.isValid() ? background.name() : QString( checkerboard ) );
     settings.setValue( fitKey, fitsPictures );
 }

@@ -96,6 +96,7 @@ OptionsDialog::OptionsDialog( const Options & options, QWidget * parent )
     , _soundFontChosen( new QRadioButton( tr( "O&ther" ) ) )
     , _soundFontFound( new ElidedLabel )
     , _soundFont( new QLineEdit )
+    , _midiTitles( new QComboBox )
     , _background( new QComboBox )
     , _colorButton( new QPushButton( tr( "&Color…" ) ) )
     , _fit( new QCheckBox( tr( "&Fit pictures into the view" ) ) )
@@ -181,9 +182,9 @@ QWidget * OptionsDialog::createUnitsPage()
     auto * form = createForm( page );
 
     _sprites->setObjectName( "sprites" );
-    _sprites->addItem( tr( "Corrected if fheroes2 is installed" ), static_cast<int>( Options::Sprites::Automatic ) );
-    _sprites->addItem( tr( "Original" ), static_cast<int>( Options::Sprites::Original ) );
-    _sprites->addItem( tr( "Corrected by fheroes2" ), static_cast<int>( Options::Sprites::Corrected ) );
+    _sprites->addItem( tr( "Corrected if fheroes2 is installed" ), static_cast<int>( Options::Version::Automatic ) );
+    _sprites->addItem( tr( "Original" ), static_cast<int>( Options::Version::Original ) );
+    _sprites->addItem( tr( "Corrected by fheroes2" ), static_cast<int>( Options::Version::Corrected ) );
     form->addRow( tr( "&Sprites" ), _sprites );
 
     _speed->setObjectName( "speed" );
@@ -243,6 +244,13 @@ QWidget * OptionsDialog::createSoundPage()
     auto * fontHint = new QLabel( tr( "It has the instruments that MIDI music is played with. The one of fheroes2 is made for this game. Without it, those of the system are used." ) );
     fontHint->setWordWrap( true );
     form->addRow( QString{}, fontHint );
+
+    _midiTitles->setObjectName( "midiTitles" );
+    _midiTitles->addItem( tr( "As in fheroes2 if it is installed" ), static_cast<int>( Options::Version::Automatic ) );
+    _midiTitles->addItem( tr( "As in the original game" ), static_cast<int>( Options::Version::Original ) );
+    _midiTitles->addItem( tr( "As in fheroes2" ), static_cast<int>( Options::Version::Corrected ) );
+    _midiTitles->setToolTip( tr( "fheroes2 plays the MIDI music of The Succession Wars in other castles than the game does" ) );
+    form->addRow( tr( "MIDI castle tit&les" ), _midiTitles );
     return page;
 }
 
@@ -284,6 +292,7 @@ void OptionsDialog::setOptions( const Options & options )
     _musicVolume->setValue( options.musicVolume / percentStep );
     _soundFontFile = options.soundFont;
     ( _soundFontFile.isEmpty() ? _soundFontAutomatic : _soundFontChosen )->setChecked( true );
+    _midiTitles->setCurrentIndex( _midiTitles->findData( static_cast<int>( options.midiTitles ) ) );
     _color = options.background.isValid() ? options.background : QColor( Qt::gray );
     _background->setCurrentIndex( options.background.isValid() ? 1 : 0 );
     _fit->setChecked( options.fitsPictures );
@@ -296,7 +305,7 @@ Options OptionsDialog::options() const
     Options options;
     options.gameFolder = _gameDir;
     options.fheroes2Folder = _fheroes2Chosen->isChecked() ? _fheroes2Dir : QString{};
-    options.sprites = static_cast<Options::Sprites>( _sprites->currentData().toInt() );
+    options.sprites = static_cast<Options::Version>( _sprites->currentData().toInt() );
     options.animationSpeed = _speed->value() * percentStep;
     options.repeatsAnimations = _repeat->isChecked();
     options.pauseMs = qRound( _pause->value() * 1000 );
@@ -305,6 +314,7 @@ Options OptionsDialog::options() const
     options.soundVolume = _soundVolume->value() * percentStep;
     options.musicVolume = _musicVolume->value() * percentStep;
     options.soundFont = _soundFontChosen->isChecked() ? _soundFontFile : QString{};
+    options.midiTitles = static_cast<Options::Version>( _midiTitles->currentData().toInt() );
     options.background = _background->currentIndex() == 0 ? QColor{} : _color;
     options.fitsPictures = _fit->isChecked();
     return options;
