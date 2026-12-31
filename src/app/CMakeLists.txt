@@ -1,7 +1,10 @@
 set(CMAKE_AUTOMOC ON)
 
+# The CMake files of SDL2_mixer may have found it already, and those of FluidSynth fail then.
+if(NOT TARGET FluidSynth::libfluidsynth)
+  find_package(FluidSynth CONFIG QUIET)
+endif()
 # Older distributions have it without CMake files.
-find_package(FluidSynth CONFIG QUIET)
 if(NOT TARGET FluidSynth::libfluidsynth)
   find_package(PkgConfig REQUIRED)
   pkg_check_modules(FluidSynth REQUIRED IMPORTED_TARGET GLOBAL fluidsynth)
