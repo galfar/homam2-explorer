@@ -4,7 +4,7 @@
 #   packaging/linux/build-appimage.sh <build folder>
 #
 # QMAKE chooses the Qt to include. It can be newer than the one the programs were built with, but not older.
-# The result runs on the system it is made on and newer ones, so use an old one. Needs the package timgm6mb-soundfont.
+# The result runs on the system it is made on and newer ones, so use an old one.
 
 set -euo pipefail
 
@@ -62,14 +62,16 @@ for module in qtbase qtsvg qtwayland; do
   install -D -m 644 -t "$appdir/usr/bin/licenses" "$qt_sbom/$module"-[0-9.]*[0-9].spdx
 done
 
-sound_font=TimGM6mb.sf2
-install -D -m 644 -t "$appdir/usr/share/sounds/sf2" /usr/share/sounds/sf2/$sound_font
-install -D -m 644 -t "$appdir/usr/share/doc/timgm6mb-soundfont" /usr/share/doc/timgm6mb-soundfont/copyright
+# The one of fheroes2 has just the instruments of this game.
+sound_font=fheroes2.sf3
+sound_fonts=$source/external/fheroes2/files/soundfonts
+install -D -m 644 -t "$appdir/usr/share/sounds/sf3" "$sound_fonts/$sound_font"
+install -D -m 644 "$sound_fonts/GeneralUser-GS-LICENSE.txt" "$appdir/usr/bin/licenses/GeneralUser-GS.txt"
 
 mkdir -p "$appdir/apprun-hooks"
 cat > "$appdir/apprun-hooks/homam2-explorer.sh" <<HOOK
 # Read by AppRun before it starts the program. A sound font chosen by the user wins.
-export SDL_SOUNDFONTS="\${SDL_SOUNDFONTS:-\$this_dir/usr/share/sounds/sf2/$sound_font}"
+export SDL_SOUNDFONTS="\${SDL_SOUNDFONTS:-\$this_dir/usr/share/sounds/sf3/$sound_font}"
 # "homam2-explorer-<version>-linux-x64.AppImage h2x ..." starts the command line program.
 if [ "\${1:-}" = h2x ]; then
   shift

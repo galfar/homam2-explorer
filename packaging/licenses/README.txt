@@ -35,5 +35,7 @@ SDL, SDL_mixer, FluidSynth and the libraries they use
 In the AppImage
 ---------------
 
-TimGM6mb, a sound font for MIDI music
-  Copyright (C) 2004 Tim Brechbill. GNU General Public License, version 2 (the same text as in fheroes2.txt).
+fheroes2.sf3, a SoundFont for MIDI music
+  Based on GeneralUser GS 1.471, copyright (C) 1997-2015 S. Christian Collins, http://www.schristiancollins.com
+  See GeneralUser-GS.txt for its license. The fheroes2 project removed the instruments that the music of the game does not
+  use, and compressed the rest.

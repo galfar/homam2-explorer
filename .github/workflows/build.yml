@@ -40,7 +40,7 @@ jobs:
           apt-get update
           apt-get install -y build-essential ca-certificates curl git ninja-build pkg-config python3-pip \
             libsdl2-dev libsdl2-mixer-dev libfluidsynth-dev zlib1g-dev qt6-base-dev libqt6sql6-sqlite \
-            file libxcb-cursor0 timgm6mb-soundfont
+            file libxcb-cursor0
           pip3 install "cmake==3.31.*" "aqtinstall==3.3.*"
 
       - uses: actions/checkout@v7

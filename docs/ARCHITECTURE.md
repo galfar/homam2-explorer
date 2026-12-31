@@ -367,7 +367,8 @@ Notes on the AppImage, which `packaging/linux/build-appimage.sh` makes with `lin
   CI runs the test of the app with this one too.
 - The Wayland plugins of Qt are added explicitly.
 - `libjack` is added too. `linuxdeploy` leaves it out because most systems have it, but FluidSynth does not load without it.
-- MIDI uses the included sound font TimGM6mb, unless `SDL_SOUNDFONTS` is set. The one of an installed fheroes2 or the options comes first.
+- It includes the SoundFont of fheroes2 (2.6 MB), so MIDI sounds the same as in fheroes2. `SDL_SOUNDFONTS` replaces it, and the
+  one of an installed fheroes2 or the options comes first. FluidSynth needs `libsndfile` for this format (SF3).
 - With `h2x` as the first argument it starts the command line program.
 - The three bytes that mark a file as an AppImage are removed at the end. AppImageLauncher 2.2, the last stable version, takes
   over the start of marked files and fails with the current runtime. The old runtime would work with it, but needs
@@ -390,5 +391,6 @@ Notes on the AppImage, which `packaging/linux/build-appimage.sh` makes with `lin
 - fheroes2 is GPL v2 *or later*, so it combines with this repository's GPL v3. The result must stay GPL.
 - Qt is compatible: its open source modules are LGPL v3 or GPL v3, and this project is GPL v3 either way.
 - fheroes2's own artwork is CC BY-SA 4.0 and needs attribution if redistributed.
-- The sound font in the AppImage, TimGM6mb, is GPL v2. It is a separate data file next to the programs.
+- The SoundFont in the AppImage is a part of GeneralUser GS, whose license allows use in software and changes. It is a separate
+  data file next to the programs.
 - Original game assets are copyrighted. Never commit or ship them. Users point the application at their own copy.

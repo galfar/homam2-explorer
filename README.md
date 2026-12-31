@@ -31,8 +31,9 @@ Unpack a ZIP file anywhere and start `h2explorer`.
 Every push is built too. Those packages are artifacts of the runs on the
 [Actions page](https://github.com/galfar/homam2-explorer/actions/workflows/build.yml), which needs a GitHub account.
 
-The Windows ZIP and the AppImage include [Qt](https://www.qt.io) under the LGPL v3. The AppImage also has the sound font
-TimGM6mb by Tim Brechbill (GPL v2) for MIDI music. The folder `licenses` has the details and the texts.
+The Windows ZIP and the AppImage include [Qt](https://www.qt.io) under the LGPL v3. The AppImage also has the SoundFont
+of fheroes2 for MIDI music, which is based on GeneralUser GS by S. Christian Collins. The folder `licenses` has the
+details and the texts.
 
 ## Building
 
