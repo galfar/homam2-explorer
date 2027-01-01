@@ -64,6 +64,8 @@ the build folder and configure again.
 
 **Linux and macOS**, with CMake 3.25+, Ninja, SDL2, SDL2_mixer, FluidSynth and zlib from the package manager.
 On Ubuntu: `sudo apt install ninja-build libsdl2-dev libsdl2-mixer-dev libfluidsynth-dev zlib1g-dev qt6-base-dev libqt6sql6-sqlite`.
+Homebrew has no binaries for Intel Macs any more. There, use vcpkg and the Qt from qt.io like the "Configure (macOS)" step of
+[build.yml](.github/workflows/build.yml).
 
 ```
 cmake --preset unix

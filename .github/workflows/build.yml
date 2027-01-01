@@ -22,9 +22,10 @@ jobs:
         include:
           # The programs run on the Ubuntu version they are built on and anything newer, so this uses an old one.
           - { name: Linux, os: ubuntu-latest, container: "ubuntu:22.04", package: true }
-          - { name: Windows, os: windows-2025, package: true }
+          - { name: Windows, os: windows-2025, package: true, qt: win64_msvc2022_64 }
           # Only built and tested, there is no package for it yet.
-          - { name: macOS, os: macos-15 }
+          - { name: macOS ARM, os: macos-15, qt: clang_64, triplet: arm64-osx-release }
+          - { name: macOS Intel, os: macos-15-intel, qt: clang_64, triplet: x64-osx-release }
     runs-on: ${{ matrix.os }}
     container: ${{ matrix.container }}
     defaults:
@@ -47,30 +48,39 @@ jobs:
         with:
           submodules: true
 
-      - name: Install dependencies (macOS)
-        if: runner.os == 'macOS'
-        run: brew install ninja sdl2 sdl2_mixer fluid-synth qtbase
-
-      - name: Install Qt (Windows)
-        if: runner.os == 'Windows'
+      - name: Install Qt (Windows, macOS)
+        if: runner.os != 'Linux'
         uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06 # v4.5.0
         with:
           # The action cannot install 6.12 yet.
           version: 6.8.3
-          arch: win64_msvc2022_64
+          arch: ${{ matrix.qt }}
           cache: true
 
-      - name: Restore built vcpkg libraries (Windows)
-        if: runner.os == 'Windows'
+      - name: Restore built vcpkg libraries (Windows, macOS)
+        if: runner.os != 'Linux'
         uses: actions/cache@v6
         with:
           path: vcpkg-cache
           key: vcpkg-${{ matrix.os }}-${{ hashFiles('vcpkg.json', 'cmake/vcpkg-ports/**') }}
           restore-keys: vcpkg-${{ matrix.os }}-
 
-      - name: Configure (Linux, macOS)
-        if: runner.os != 'Windows'
+      - name: Configure (Linux)
+        if: runner.os == 'Linux'
         run: cmake --preset unix -B build/ci -DH2_BUILD_GUI=ON
+
+      # Homebrew has no binaries for Intel any more, so its libraries are not used. CMake would find them in these folders.
+      - name: Configure (macOS)
+        if: runner.os == 'macOS'
+        env:
+          TRIPLET: ${{ matrix.triplet }}
+        run: |
+          mkdir -p vcpkg-cache
+          export VCPKG_DEFAULT_BINARY_CACHE="$GITHUB_WORKSPACE/vcpkg-cache"
+          cmake --preset unix -B build/ci -DH2_BUILD_GUI=ON \
+            "-DVCPKG_TARGET_TRIPLET=$TRIPLET" "-DVCPKG_HOST_TRIPLET=$TRIPLET" \
+            "-DCMAKE_IGNORE_PREFIX_PATH=/usr/local;/opt/homebrew" \
+            "-DCMAKE_TOOLCHAIN_FILE=${VCPKG_INSTALLATION_ROOT:-/usr/local/share/vcpkg}/scripts/buildsystems/vcpkg.cmake"
 
       # Not the "windows" preset, because vcpkg is in another place here.
       - name: Configure (Windows)
