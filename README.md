@@ -6,13 +6,13 @@ It is built on the file format and game logic code of [fheroes2](https://github.
 This is an unofficial fan project, not affiliated with or endorsed by Ubisoft or the fheroes2 project.
 Heroes of Might and Magic is a trademark of Ubisoft Entertainment.
 
-Early stage. So far there is:
+There are two programs:
 
 - `h2explorer`, a GUI for units with their animations, stats and sounds, for spells, artifacts and map objects,
   for maps, for sounds, music and videos, and for all sprites and terrain tiles
 - `h2x`, a command-line tool to list and export the same data
 
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the design and the plan.
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the design.
 
 ## Download
 

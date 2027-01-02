@@ -175,7 +175,7 @@ jobs:
           archive: false
           if-no-files-found: error
 
-  # A tag such as v0.5.0 makes a draft that is published by hand, see docs/RELEASING.md.
+  # A tag such as v0.6.0 makes a draft that is published by hand, see docs/RELEASING.md.
   # Started by hand, this only checks that everything for a release is there.
   release:
     name: Release
