@@ -17,8 +17,8 @@ libsmacker, https://libsmacker.sourceforge.net
   Copyright (C) 2012-2021 Greg Kennedy. GNU Lesser General Public License, version 2.1 or later (libsmacker.txt).
 
 
-In the Windows ZIP file and the AppImage
-----------------------------------------
+In the ZIP files for Windows and macOS, and in the AppImage
+----------------------------------------------------------
 
 Qt, https://www.qt.io
   Copyright (C) The Qt Company Ltd. and other contributors. GNU Lesser General Public License, version 3 (LGPL-3.0.txt),
@@ -28,12 +28,14 @@ Qt, https://www.qt.io
   Qt is in separate library files. You may replace them with your own version of the same libraries.
 
 SDL, SDL_mixer, FluidSynth and the libraries they use
-  Windows: see the other files in this folder.
+  Windows and macOS: see the other files in this folder.
+  On macOS, FluidSynth is a separate library file in HoMaM2 Explorer.app/Contents/Frameworks, like Qt. If you replace one
+  of them, sign the app again: codesign --force --deep --sign - "HoMaM2 Explorer.app"
   AppImage: see usr/share/doc in it. To unpack it, start it with --appimage-extract
 
 
-In the AppImage
----------------
+In the AppImage and the app for macOS
+-------------------------------------
 
 fheroes2.sf3, a SoundFont for MIDI music
   Based on GeneralUser GS 1.471, copyright (C) 1997-2015 S. Christian Collins, http://www.schristiancollins.com

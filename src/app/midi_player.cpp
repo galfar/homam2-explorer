@@ -6,6 +6,7 @@
 #include <string>
 #include <utility>
 
+#include <QCoreApplication>
 #include <QDebug>
 #include <QDir>
 #include <QFileInfo>
@@ -82,6 +83,10 @@ std::filesystem::path MidiPlayer::systemSoundFont()
 #if defined( Q_OS_WIN )
     files.push_back( qEnvironmentVariable( "SystemRoot" ) + "/System32/drivers/gm.dls" );
 #else
+#if defined( Q_OS_MACOS )
+    // Part of the app in the package.
+    files.push_back( QCoreApplication::applicationDirPath() + "/../Resources/soundfonts/fheroes2.sf3" );
+#endif
     setLogging();
     const Settings settings( new_fluid_settings() );
     char * standard = nullptr;

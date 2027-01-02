@@ -48,8 +48,7 @@ FFmpeg's own decoder for the original files: **every picture and every sound sam
 (leaving out the extra last frame that some videos have for looping). About 3,400 damaged
 videos were decoded with AddressSanitizer without a memory error.
 
-**Not tested yet:** the GUI on macOS by hand (CI builds it and runs the tests), Qt 6.12 on Linux, and how music and sounds sound (the players were only checked
-silently).
+**Not tested yet:** the GUI on ARM Macs by hand (CI builds it and runs the tests), any macOS older than 15, and Qt 6.12 on Linux.
 Linux was tested on Ubuntu 22.04 (GCC 11, Qt 6.2, SDL2 2.0.20, SDL2_mixer 2.0.4), including the game data checks. The exports
 of all 162 maps, pictures and JSON, have the same contents as on Windows.
 
@@ -397,6 +396,19 @@ Notes on the AppImage, which `packaging/linux/build-appimage.sh` makes with `lin
   Starting it from a terminal and from file managers works with AppImageLauncher installed (tried on Ubuntu 22.04).
 - All tools have fixed versions and checksums. When updating them, also update the checksums.
 
+Notes on the package for macOS, which `cpack` makes with `cmake/package.cmake` and `cmake/deploy_macos.cmake`:
+
+- The libraries come from vcpkg and Qt from qt.io. Those of Homebrew only run on the macOS version they were made for or newer,
+  and it has none for Intel any more. CMake is told to ignore its folders.
+- Our own triplets in `cmake/vcpkg-triplets` build for macOS 12, the oldest one that Qt 6.8 supports, and link everything into
+  the programs. Only FluidSynth stays a separate library because of its license (LGPL).
+- `macdeployqt` copies Qt and FluidSynth into the app. Afterwards the unused database drivers and the library folders of the
+  build machine are removed.
+- The app includes the SoundFont of fheroes2 like the AppImage. The one of an installed fheroes2 or the options comes first.
+- The signature is made without a certificate. ARM Macs need at least that. Without notarization, which needs a paid account at
+  Apple, macOS blocks a downloaded app until the user allows it.
+- There is one package for each processor. A common one would need all libraries to be built twice and merged.
+
 ## Risks
 
 | Risk | Mitigation |
@@ -412,6 +424,6 @@ Notes on the AppImage, which `packaging/linux/build-appimage.sh` makes with `lin
 - fheroes2 is GPL v2 *or later*, so it combines with this repository's GPL v3. The result must stay GPL.
 - Qt is compatible: its open source modules are LGPL v3 or GPL v3, and this project is GPL v3 either way.
 - fheroes2's own artwork is CC BY-SA 4.0 and needs attribution if redistributed.
-- The SoundFont in the AppImage is a part of GeneralUser GS, whose license allows use in software and changes. It is a separate
+- The SoundFont in the AppImage and the app for macOS is a part of GeneralUser GS, whose license allows use in software and changes. It is a separate
   data file next to the programs.
 - Original game assets are copyrighted. Never commit or ship them. Users point the application at their own copy.

@@ -18,7 +18,7 @@ if [ -n "$tag" ] && [ "$tag" != "v$version" ]; then
 fi
 
 name=homam2-explorer-$version
-for package in windows-x64.zip linux-x64.zip linux-x64.AppImage; do
+for package in windows-x64.zip macos-arm64.zip macos-x64.zip linux-x64.zip linux-x64.AppImage; do
   if [ ! -f "$folder/$name-$package" ]; then
     echo "Missing: $name-$package" >&2
     exit 1

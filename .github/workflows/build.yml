@@ -21,11 +21,10 @@ jobs:
       matrix:
         include:
           # The programs run on the Ubuntu version they are built on and anything newer, so this uses an old one.
-          - { name: Linux, os: ubuntu-latest, container: "ubuntu:22.04", package: true }
-          - { name: Windows, os: windows-2025, package: true, qt: win64_msvc2022_64 }
-          # Only built and tested, there is no package for it yet.
-          - { name: macOS ARM, os: macos-15, qt: clang_64, triplet: arm64-osx-release }
-          - { name: macOS Intel, os: macos-15-intel, qt: clang_64, triplet: x64-osx-release }
+          - { name: Linux, os: ubuntu-latest, container: "ubuntu:22.04" }
+          - { name: Windows, os: windows-2025, qt: win64_msvc2022_64 }
+          - { name: macOS ARM, os: macos-15, qt: clang_64, triplet: arm64-osx-app }
+          - { name: macOS Intel, os: macos-15-intel, qt: clang_64, triplet: x64-osx-app }
     runs-on: ${{ matrix.os }}
     container: ${{ matrix.container }}
     defaults:
@@ -62,7 +61,7 @@ jobs:
         uses: actions/cache@v6
         with:
           path: vcpkg-cache
-          key: vcpkg-${{ matrix.os }}-${{ hashFiles('vcpkg.json', 'cmake/vcpkg-ports/**') }}
+          key: vcpkg-${{ matrix.os }}-${{ hashFiles('vcpkg.json', 'cmake/vcpkg-ports/**', 'cmake/vcpkg-triplets/**') }}
           restore-keys: vcpkg-${{ matrix.os }}-
 
       - name: Configure (Linux)
@@ -114,7 +113,6 @@ jobs:
         run: HOMM2_DIR="$GITHUB_WORKSPACE/demo" ctest --test-dir build/ci -C Release --output-on-failure --parallel 4
 
       - name: Package
-        if: matrix.package
         id: package
         run: |
           cd build/ci
@@ -129,7 +127,17 @@ jobs:
           cd "${package%.zip}"
           ./h2x unit phoenix
           ls licenses/{README,LGPL-3.0,fheroes2,fheroes2-artwork,libsmacker}.txt
-          [ "$RUNNER_OS" != Windows ] || ls licenses/{sdl2,sdl2-mixer,fluidsynth}.txt licenses/qt{base,svg}-*.spdx
+          [ "$RUNNER_OS" = Linux ] || ls licenses/{sdl2,sdl2-mixer,fluidsynth}.txt licenses/qt{base,svg}-*.spdx
+          if [ "$RUNNER_OS" = macOS ]; then
+            app="HoMaM2 Explorer.app"
+            codesign --verify --deep --strict "$app"
+            # Both must be for the same processor as this machine, and the GUI must still be running after a while.
+            lipo h2x -verify_arch "$(uname -m)"
+            lipo "$app/Contents/MacOS/h2explorer" -verify_arch "$(uname -m)"
+            SDL_AUDIODRIVER=dummy HOMM2_DIR="$GITHUB_WORKSPACE/demo" "$app/Contents/MacOS/h2explorer" &
+            sleep 10
+            kill $!
+          fi
 
       # The same programs as in the ZIP, but with a newer Qt than Ubuntu 22.04 has.
       - name: Make the AppImage (Linux)
@@ -153,7 +161,6 @@ jobs:
       # The file is already a ZIP. Zipping it again would be a nuisance, and zipping the folder here would make
       # the Linux programs lose their permission to run.
       - name: Upload the package
-        if: matrix.package
         uses: actions/upload-artifact@v7
         with:
           path: build/ci/${{ steps.package.outputs.zip }}

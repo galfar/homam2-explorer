@@ -94,6 +94,17 @@ add_executable(h2explorer WIN32 MACOSX_BUNDLE main.cpp)
 target_link_libraries(h2explorer PRIVATE h2app h2_warnings)
 target_compile_definitions(h2explorer PRIVATE H2_VERSION="${PROJECT_VERSION}")
 h2_add_version_resource(h2explorer "HoMaM2 Explorer")
+if(APPLE)
+  target_sources(h2explorer PRIVATE icon.icns)
+  set_source_files_properties(icon.icns PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
+  set_target_properties(h2explorer PROPERTIES
+    MACOSX_BUNDLE_INFO_PLIST ${CMAKE_SOURCE_DIR}/packaging/macos/Info.plist.in
+    MACOSX_BUNDLE_BUNDLE_NAME "HoMaM2 Explorer"
+    MACOSX_BUNDLE_GUI_IDENTIFIER io.github.galfar.homam2-explorer
+    MACOSX_BUNDLE_ICON_FILE icon.icns
+    MACOSX_BUNDLE_SHORT_VERSION_STRING ${PROJECT_VERSION}
+    MACOSX_BUNDLE_BUNDLE_VERSION ${PROJECT_VERSION})
+endif()
 qt_add_resources(h2explorer icon PREFIX "/" FILES icon.png)
 
 # Copies the Qt DLLs and plugins next to a program so that it starts without Qt in PATH.

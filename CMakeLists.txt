@@ -1,5 +1,10 @@
 cmake_minimum_required(VERSION 3.24)
 
+# For the macOS package. Libraries from Homebrew only work on the version they are made for.
+if(VCPKG_TARGET_TRIPLET MATCHES "-osx-app$")
+  set(CMAKE_OSX_DEPLOYMENT_TARGET 12.0 CACHE STRING "The oldest macOS that the programs run on")
+endif()
+
 project(homam2-explorer VERSION 0.6.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)

@@ -16,11 +16,14 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the design and the plan.
 
 ## Download
 
-Get the packages for Windows and Linux (x64) from the [Releases page](https://github.com/galfar/homam2-explorer/releases).
+Get the packages for Windows (x64), macOS (Apple and Intel processors) and Linux (x64) from the [Releases page](https://github.com/galfar/homam2-explorer/releases).
 Unpack a ZIP file anywhere and start `h2explorer`.
 
 - **Windows**: everything needed is included. The program is not signed, so Windows may warn you when you start it for the
   first time. Choose "More info" and "Run anyway".
+- **macOS**: everything needed is included, for macOS 12 or newer. Take the ZIP with `arm64` for Macs with an Apple processor
+  (M1 and later), and the one with `x64` for Intel. Start "HoMaM2 Explorer". The app is not notarized by Apple, so macOS blocks
+  it at first. Close the message, then choose "Open Anyway" in System Settings, Privacy & Security.
 - **Linux, AppImage**: one file with everything included, for Ubuntu 22.04 and other systems of that age or newer. Make it
   executable (`chmod +x homam2-explorer-*.AppImage`) and start it. With `h2x` as the first argument it is the
   command line program: `./homam2-explorer-*.AppImage h2x unit phoenix`.
@@ -31,9 +34,9 @@ Unpack a ZIP file anywhere and start `h2explorer`.
 Every push is built too. Those packages are artifacts of the runs on the
 [Actions page](https://github.com/galfar/homam2-explorer/actions/workflows/build.yml), which needs a GitHub account.
 
-The Windows ZIP and the AppImage include [Qt](https://www.qt.io) under the LGPL v3. The AppImage also has the SoundFont
-of fheroes2 for MIDI music, which is based on GeneralUser GS by S. Christian Collins. The folder `licenses` has the
-details and the texts.
+The ZIPs for Windows and macOS and the AppImage include [Qt](https://www.qt.io) under the LGPL v3. The AppImage and the app
+for macOS also have the SoundFont of fheroes2 for MIDI music, which is based on GeneralUser GS by S. Christian Collins. The
+folder `licenses` has the details and the texts.
 
 ## Building
 
@@ -65,7 +68,7 @@ the build folder and configure again.
 **Linux and macOS**, with CMake 3.25+, Ninja, SDL2, SDL2_mixer, FluidSynth and zlib from the package manager.
 On Ubuntu: `sudo apt install ninja-build libsdl2-dev libsdl2-mixer-dev libfluidsynth-dev zlib1g-dev qt6-base-dev libqt6sql6-sqlite`.
 Homebrew has no binaries for Intel Macs any more. There, use vcpkg and the Qt from qt.io like the "Configure (macOS)" step of
-[build.yml](.github/workflows/build.yml).
+[build.yml](.github/workflows/build.yml). The package for macOS is also made that way: run `cpack` in the build folder.
 
 ```
 cmake --preset unix
@@ -77,7 +80,8 @@ ctest --preset unix
 
 Start `h2explorer` and choose the game folder, the one that contains `DATA`. It is remembered for the next start.
 Settings are stored in `%APPDATA%\galfar.github.io\HoMaM2 Explorer.ini` on Windows and in
-`~/.config/galfar.github.io/HoMaM2 Explorer.conf` on Linux. The group `window` has the size and place of the window, the size
+`~/.config/galfar.github.io/HoMaM2 Explorer.conf` on Linux. On macOS they are in
+`~/Library/Preferences/io.github.galfar.HoMaM2 Explorer.plist`. The group `window` has the size and place of the window, the size
 of the options dialog, the selected tab and the widths of the lists. Delete it to get the default layout back.
 
 If you have fheroes2 too, its maps and those you made with its map editor are included. It is found in the usual places and
@@ -87,7 +91,8 @@ in the game folder. If yours is somewhere else, for example unpacked from a ZIP 
 play, the background of the pictures, and how exports are named and laid out. "Apply" shows the effect while the dialog stays open.
 
 If something goes wrong, look into the log file. It is `%LOCALAPPDATA%\galfar.github.io\HoMaM2 Explorer\h2explorer.log` on
-Windows and `~/.local/share/galfar.github.io/HoMaM2 Explorer/h2explorer.log` on Linux.
+Windows and `~/.local/share/galfar.github.io/HoMaM2 Explorer/h2explorer.log` on Linux. On macOS it is in
+`~/Library/Application Support/galfar.github.io/HoMaM2 Explorer`.
 It also has the times that opening, showing and exporting things took. Start with `--timings` to see their single steps too.
 
 The titles of the maps and the small pictures of maps, sounds and videos are remembered in the file `cache.sqlite` next to the log,
